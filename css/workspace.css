@@ -2087,22 +2087,23 @@ body.ws-reader-active .ws-container {
   }
   .ws-mobile-tab {
     flex: 1;
-    padding: 6px 8px;
-    font-size: 0.72rem;
+    min-height: 44px;
+    padding: 8px 10px;
+    font-size: 0.75rem;
     font-family: var(--font-mono);
     font-weight: 700;
     text-transform: uppercase;
     background: rgba(13, 23, 41, 0.8);
-    border: 1px solid rgba(22, 119, 255, 0.2);
+    border: 1px solid rgba(185, 154, 232, 0.55);
     color: var(--text-muted);
-    border-radius: 2px;
+    border-radius: 8px;
     cursor: pointer;
   }
   .ws-mobile-tab.active {
     background: rgba(22, 119, 255, 0.25);
-    border-color: var(--accent-primary);
+    border: 2px solid var(--accent-primary);
     color: #ffffff;
-    box-shadow: 0 0 10px rgba(22, 119, 255, 0.2);
+    box-shadow: 0 0 0 2px rgba(185, 154, 232, 0.16), 0 0 10px rgba(22, 119, 255, 0.2);
   }
   .ws-sidebar[data-active-tab="study"] #ws-panel-outline,
   .ws-sidebar[data-active-tab="study"] #ws-panel-resources,
