@@ -508,13 +508,13 @@ export function renderSubjects(container) {
 
             <!-- Mobile Tabs (visible under 900px only) -->
             <div class="ws-mobile-tabs" id="ws-mobile-tabs">
-              <button class="ws-mobile-tab active" data-tab="timer">⏱ Timer</button>
-              <button class="ws-mobile-tab" data-tab="outline">📚 Outline (${subjectTopics.length})</button>
+              <button class="ws-mobile-tab active" data-tab="study">⏱ Study Timer &amp; Tasks</button>
+              <button class="ws-mobile-tab" data-tab="outline">📚 Topic Outline</button>
               <button class="ws-mobile-tab" data-tab="resources">📁 Resources (${subjectResources.length})</button>
             </div>
 
             <!-- ── 1. Compact Timer Panel ───────────────────────────────────── -->
-            <section class="ws-panel ws-timer-panel ws-tab-panel" id="ws-panel-timer" aria-label="Focus Timer">
+            <section class="ws-panel ws-timer-panel ws-tab-panel" id="ws-panel-timer" aria-label="Study Timer">
               <div class="ws-floating-indicator" id="ws-floating-indicator" hidden><span>⏱ Timer running in floating window</span><button type="button" class="btn btn-ghost btn-sm" id="ws-return-floating">Return timer</button></div>
               <div class="ws-timer-compact-header">
                 <div class="ws-timer-title-line" id="ws-focus-task-title" title="${escapeHtml(currentFocusTask ? currentFocusTask.title : (currentSubject.code || currentSubject.name))}">
@@ -611,7 +611,7 @@ export function renderSubjects(container) {
             </section>
 
             <!-- ── Tasks grouped with the timer ────────────────────────────── -->
-            <section class="ws-panel ws-tasks-panel" id="ws-panel-tasks" aria-label="Tasks to Study">
+            <section class="ws-panel ws-tasks-panel ws-tab-panel" id="ws-panel-tasks" aria-label="Tasks to Study">
               <div class="ws-panel-header ws-tasks-compact-header">
                 <div class="ws-tasks-header-left">
                   <div class="ws-panel-label" style="margin:0;">

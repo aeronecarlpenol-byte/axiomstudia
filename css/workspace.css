@@ -2104,21 +2104,27 @@ body.ws-reader-active .ws-container {
     color: #ffffff;
     box-shadow: 0 0 10px rgba(22, 119, 255, 0.2);
   }
-  .ws-sidebar[data-active-tab="timer"] #ws-panel-resources {
-    display: none !important;
-  }
+  .ws-sidebar[data-active-tab="study"] #ws-panel-outline,
+  .ws-sidebar[data-active-tab="study"] #ws-panel-resources,
+  .ws-sidebar[data-active-tab="outline"] #ws-panel-timer,
+  .ws-sidebar[data-active-tab="outline"] #ws-panel-tasks,
+  .ws-sidebar[data-active-tab="outline"] #ws-panel-resources,
   .ws-sidebar[data-active-tab="resources"] #ws-panel-timer,
-  .ws-sidebar[data-active-tab="resources"] #ws-panel-tasks {
-    display: none !important;
-  }
+  .ws-sidebar[data-active-tab="resources"] #ws-panel-tasks,
+  .ws-sidebar[data-active-tab="resources"] #ws-panel-outline { display:none !important; }
 }
 @media (min-width: 901px) {
   .ws-mobile-tabs {
     display: none !important;
   }
-  .ws-tab-panel {
-    display: block !important;
-  }
+  .ws-sidebar[data-active-tab="study"] #ws-panel-outline,
+  .ws-sidebar[data-active-tab="study"] #ws-panel-resources,
+  .ws-sidebar[data-active-tab="outline"] #ws-panel-timer,
+  .ws-sidebar[data-active-tab="outline"] #ws-panel-tasks,
+  .ws-sidebar[data-active-tab="outline"] #ws-panel-resources,
+  .ws-sidebar[data-active-tab="resources"] #ws-panel-timer,
+  .ws-sidebar[data-active-tab="resources"] #ws-panel-tasks,
+  .ws-sidebar[data-active-tab="resources"] #ws-panel-outline { display:none !important; }
 }
 
 .ws-playlist-controls { display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:8px 12px; background:rgba(31, 111, 235,.06); }
