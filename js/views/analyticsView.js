@@ -5,16 +5,28 @@ import { subjectStudyTimeMarkup } from '../subjectStudyTime.js';
  */
 
 import { db } from '../db.js';
+import { calculateGWA } from '../grading.js';
 import { formatStudyMinutes } from '../studyTime.js';
 import { mountFocusHistory } from './focusHistory.js';
 
+const TERMS=['1st Semester','2nd Semester','3rd Semester'];
+const LABELS=['1st Term','2nd Term','3rd Term'];
+const KEY='axiom_analytics_year_term';
+function periodSubjects(year,term){return db.getSubjects().filter(s=>{const p=db.getSubjectPeriod(s);return p.schoolYear===year&&(term==='overall'||p.semester===term)});}
+
 export function renderAnalytics(container) {
-  const sessions = db.getFocusSessions();
+  let stored={};try{stored=JSON.parse(localStorage.getItem(KEY)||'{}')}catch{}
+  const years=[...new Set([...db.getSubjects().map(s=>db.getSubjectPeriod(s).schoolYear),db.getAcademicPeriod().schoolYear].filter(Boolean))].sort((a,b)=>b.localeCompare(a));
+  let year=years.includes(stored.year)?stored.year:(db.getAcademicPeriod().schoolYear||years[0]||'');
+  let term=TERMS.includes(stored.term)||stored.term==='overall'?stored.term:TERMS[0];
+  const subjects=periodSubjects(year,term), ids=new Set(subjects.map(s=>s.id));
+  const sessions=db.getFocusSessions().filter(s=>!s.inProgress&&(!s.subjectId||ids.has(s.subjectId)));
   const preference = 'axiom_study_session_logs_collapsed';
   let collapsed = false;
   try { collapsed = localStorage.getItem(preference) === '1'; } catch { /* Default to expanded. */ }
   let logRows = studyLogRows(sessions);
-  const tasks = db.getTasks();
+  const tasks = db.getTasks().filter(t=>ids.has(t.subjectId));
+  const gwa=calculateGWA(subjects,db.getGradingSystem(),'final');
 
   const totalFocusMinutes = sessions.reduce((sum, s) => sum + (s.durationMinutes || 0), 0);
   const avgSessionLength = sessions.length ? Math.round(totalFocusMinutes / sessions.length) : 0;
@@ -34,10 +46,14 @@ export function renderAnalytics(container) {
       <div>
         <h2>Analytics</h2>
       </div>
+      <label class="analytics-year-picker">Academic year <select id="analytics-year">${years.map(y=>`<option ${y===year?'selected':''}>${y}</option>`).join('')}</select></label>
     </div>
+    <nav class="analytics-term-tabs">${[...TERMS,'overall'].map((t,i)=>`<button class="btn ${term===t?'btn-primary':'btn-secondary'}" data-term="${t}">${t==='overall'?'Overall Term':LABELS[i]}</button>`).join('')}</nav>
+    <div class="analytics-year-caption">${year} · ${term==='overall'?'All terms':LABELS[TERMS.indexOf(term)]}</div>
 
     <!-- Top Key Metrics Cards -->
     <div class="analytics-summary" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-4); margin-bottom: var(--space-6);">
+      <div class="card analytics-metric"><span>${term==='overall'?'Overall GWA':'Term GWA'}</span><strong>${gwa.value==null?'N/A':gwa.value.toFixed(2)}</strong></div>
       <div class="card" style="text-align: center;">
         <div style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase;">Total Focus Time</div>
         <div style="font-size: 1.8rem; font-weight: 700; font-family: var(--font-mono); color: var(--accent-primary); margin-top: 4px;">
@@ -83,7 +99,7 @@ export function renderAnalytics(container) {
         <button type="button" class="btn btn-ghost btn-sm" data-focus-action="weekly" data-focus-back hidden>Back to Current 7 Days</button>
       </div>
 
-      <div data-subject-study-time>${subjectStudyTimeMarkup(db.getSubjectsForPeriod(), sessions.filter(session => !session.subjectId || db.getSubjectsForPeriod().some(subject => subject.id === session.subjectId)), 'analytics-study-time-title')}</div>
+      <div data-subject-study-time>${subjectStudyTimeMarkup(subjects, sessions, 'analytics-study-time-title')}</div>
     </div>
 
     <section class="card study-logs" aria-labelledby="study-logs-toggle">
@@ -118,7 +134,12 @@ export function renderAnalytics(container) {
       </div>
     </section>
   `;
-  const stopHistory = mountFocusHistory(container.querySelector('.focus-history'));
+  let stopHistory = mountFocusHistory(container.querySelector('.focus-history'));
+  let stopLogs = null;
+  const saveChoice=()=>{try{localStorage.setItem(KEY,JSON.stringify({year,term}))}catch{}};
+  const redraw=()=>{stopHistory?.();stopLogs?.();renderAnalytics(container)};
+  container.querySelector('#analytics-year')?.addEventListener('change',e=>{year=e.target.value;saveChoice();redraw()});
+  container.querySelectorAll('[data-term]').forEach(b=>b.addEventListener('click',()=>{term=b.dataset.term;saveChoice();redraw()}));
   const toggle = container.querySelector('#study-logs-toggle');
   const body = container.querySelector('#study-logs-content');
   const count = body.querySelector('[data-study-log-count]');
@@ -130,10 +151,10 @@ export function renderAnalytics(container) {
     body.setAttribute('aria-hidden', String(collapsed));
     try { localStorage.setItem(preference, collapsed ? '1' : '0'); } catch { /* The toggle still works. */ }
   });
-  const stopLogs = db.subscribe(() => {
-    const currentSessions = db.getFocusSessions();
+  stopLogs = db.subscribe(() => {
+    const currentSessions = db.getFocusSessions().filter(s=>!s.inProgress&&(!s.subjectId||ids.has(s.subjectId)));
     const chart = container.querySelector('[data-subject-study-time]');
-    const markup = subjectStudyTimeMarkup(db.getSubjectsForPeriod(), currentSessions, 'analytics-study-time-title');
+    const markup = subjectStudyTimeMarkup(subjects, currentSessions, 'analytics-study-time-title');
     if (chart.innerHTML !== markup) chart.innerHTML = markup;
     const updated = studyLogRows(currentSessions);
     if (updated === logRows) return;

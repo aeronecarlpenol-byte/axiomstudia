@@ -307,7 +307,7 @@ class Database {
   }
   getTopicById(id) { return this.data.topics.find(t => t.id === id); }
   addTopic(topic) {
-    topic.id = 'top-' + Date.now();
+    topic.id = topic.id || 'top-' + Date.now() + '-' + Math.random().toString(36).slice(2, 9);
     topic.mastery = topic.mastery || 3;
     topic.reviewStatus = topic.reviewStatus || 'developing';
     this.data.topics.push(topic);

@@ -23,6 +23,7 @@ import { formatStudyMinutes } from '../studyTime.js';
 import { durationPickerMarkup, mountDurationPicker } from '../durationPicker.js';
 import { JustStartEngine } from '../just-start.js';
 import { showCreateTaskModal, showEditTaskModal } from './tasksView.js';
+import { parseTopicOutline } from '../topicOutline.js';
 import { savePdfToStorage, getPdfFromStorage, deletePdfFromStorage } from '../pdfStorage.js';
 import { parseYouTubeUrl, parseYouTubeResource, mountYouTubeViewer } from '../youtube.js';
 
@@ -228,6 +229,7 @@ export function renderSubjects(container) {
 
     // Per-subject data
     const subjectTasks = db.getTasks().filter(t => t.subjectId === currentSubject.id);
+    const subjectTopics = db.getTopics(currentSubject.id);
     const pendingTasks = subjectTasks.filter(t => t.status !== 'completed');
     const completedTasks = subjectTasks.filter(t => t.status === 'completed');
 
@@ -507,6 +509,7 @@ export function renderSubjects(container) {
             <div class="ws-mobile-tabs" id="ws-mobile-tabs">
               <button class="ws-mobile-tab active" data-tab="timer">⏱ Timer</button>
               <button class="ws-mobile-tab" data-tab="tasks">📋 Tasks (${pendingTasks.length})</button>
+              <button class="ws-mobile-tab" data-tab="outline">📚 Outline (${subjectTopics.length})</button>
               <button class="ws-mobile-tab" data-tab="resources">📁 Resources (${subjectResources.length})</button>
             </div>
 
@@ -676,6 +679,11 @@ export function renderSubjects(container) {
                   }).join('')}
                 </div>
               `}
+            </section>
+
+            <section class="ws-panel ws-tab-panel" id="ws-panel-outline" aria-label="Topic Outline">
+              <div class="ws-panel-header"><strong>TOPIC OUTLINE · ${subjectTopics.length}</strong><button class="btn btn-secondary btn-sm" id="ws-add-topic">+ Add Topic</button><button class="btn btn-primary btn-sm" id="ws-import-outline">Paste Outline</button></div>
+              ${subjectTopics.length?subjectTopics.map(t=>`<div style="padding:6px 12px;--outline-depth:${t.depth||0}"><label><input type="checkbox" data-topic-done="${escapeHtml(t.id)}" ${t.completed?'checked':''}> ${escapeHtml(t.name)}</label></div>`).join(''):'<p class="ws-empty-inline">No topics yet. Paste an outline to begin.</p>'}
             </section>
 
             <!-- ── 3. Resources Panel (collapsed by default) ────────────────── -->
@@ -979,6 +987,13 @@ export function renderSubjects(container) {
     const openAddTask = () => showCreateTaskModal(render, currentSubject.id);
     container.querySelector('#btn-add-subject-task')?.addEventListener('click', openAddTask);
     container.querySelector('#btn-add-subject-task-empty')?.addEventListener('click', openAddTask);
+
+    container.querySelector('#ws-add-topic')?.addEventListener('click',()=>{const name=prompt('Topic name');if(name?.trim()){db.addTopic({subjectId:currentSubject.id,name:name.trim(),depth:0,completed:false});render()}});
+    container.querySelectorAll('[data-topic-done]').forEach(input=>input.addEventListener('change',()=>{db.updateTopic(input.dataset.topicDone,{completed:input.checked});render()}));
+    container.querySelector('#ws-import-outline')?.addEventListener('click',()=>{
+      const dialog=document.createElement('dialog');dialog.className='modal';dialog.innerHTML='<form method="dialog"><h3>Paste Topic Outline</h3><textarea rows="12" style="width:100%" placeholder="Paste headings, numbering, and bullets"></textarea><div class="modal-footer"><button value="cancel">Cancel</button><button type="button" data-import>Import Outline</button></div></form>';document.body.append(dialog);dialog.showModal();
+      dialog.querySelector('[data-import]').addEventListener('click',()=>{const rows=parseTopicOutline(dialog.querySelector('textarea').value);const save=(nodes,depth=0,parentId=null)=>nodes.forEach(n=>{const t=db.addTopic({subjectId:currentSubject.id,name:n.name,depth,parentId,completed:false});save(n.children||[],depth+1,t.id)});save(rows);dialog.close();dialog.remove();render()});dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+    });
 
     // Toggle Hide Done Tasks
     container.querySelector('#ws-toggle-hide-done')?.addEventListener('change', (e) => {
