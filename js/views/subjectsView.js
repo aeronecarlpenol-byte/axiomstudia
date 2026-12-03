@@ -509,7 +509,6 @@ export function renderSubjects(container) {
             <!-- Mobile Tabs (visible under 900px only) -->
             <div class="ws-mobile-tabs" id="ws-mobile-tabs">
               <button class="ws-mobile-tab active" data-tab="timer">⏱ Timer</button>
-              <button class="ws-mobile-tab" data-tab="tasks">📋 Tasks (${pendingTasks.length})</button>
               <button class="ws-mobile-tab" data-tab="outline">📚 Outline (${subjectTopics.length})</button>
               <button class="ws-mobile-tab" data-tab="resources">📁 Resources (${subjectResources.length})</button>
             </div>
@@ -611,8 +610,8 @@ export function renderSubjects(container) {
               </div>
             </section>
 
-            <!-- ── 2. Tasks Panel (always visible, flexible height) ──────────── -->
-            <section class="ws-panel ws-tasks-panel ws-tab-panel" id="ws-panel-tasks" aria-label="Tasks to Study">
+            <!-- ── Tasks grouped with the timer ────────────────────────────── -->
+            <section class="ws-panel ws-tasks-panel" id="ws-panel-tasks" aria-label="Tasks to Study">
               <div class="ws-panel-header ws-tasks-compact-header">
                 <div class="ws-tasks-header-left">
                   <div class="ws-panel-label" style="margin:0;">

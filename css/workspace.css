@@ -2104,12 +2104,7 @@ body.ws-reader-active .ws-container {
     color: #ffffff;
     box-shadow: 0 0 10px rgba(22, 119, 255, 0.2);
   }
-  .ws-sidebar[data-active-tab="timer"] #ws-panel-tasks,
   .ws-sidebar[data-active-tab="timer"] #ws-panel-resources {
-    display: none !important;
-  }
-  .ws-sidebar[data-active-tab="tasks"] #ws-panel-timer,
-  .ws-sidebar[data-active-tab="tasks"] #ws-panel-resources {
     display: none !important;
   }
   .ws-sidebar[data-active-tab="resources"] #ws-panel-timer,
