@@ -2115,7 +2115,11 @@ body.ws-reader-active .ws-container {
 }
 @media (min-width: 901px) {
   .ws-mobile-tabs {
-    display: none !important;
+    display: flex !important;
+    gap: 4px;
+    border-bottom: 1px solid rgba(22, 119, 255, 0.15);
+    padding-bottom: var(--space-2);
+    margin-bottom: var(--space-2);
   }
   .ws-sidebar[data-active-tab="study"] #ws-panel-outline,
   .ws-sidebar[data-active-tab="study"] #ws-panel-resources,

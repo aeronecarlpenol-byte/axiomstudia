@@ -504,7 +504,7 @@ export function renderSubjects(container) {
           <div class="ws-divider" id="ws-divider" role="separator" aria-label="Resize sidebar" title="Drag to resize sidebar · Double-click to reset"></div>
 
           <!-- ── Right Column (~32% width, min 300px, max 380px): Sidebar ──── -->
-          <aside class="ws-sidebar" id="ws-sidebar" data-active-tab="timer">
+          <aside class="ws-sidebar" id="ws-sidebar" data-active-tab="study">
 
             <!-- Mobile Tabs (visible under 900px only) -->
             <div class="ws-mobile-tabs" id="ws-mobile-tabs">
