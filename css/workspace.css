@@ -2348,3 +2348,18 @@ body.ws-reader-active .ws-container { min-height: 0; flex: 1; }
   .resource-fullscreen .ws-pdf-focus-panel { padding: 14px; }
   #ws-pdf-focus-panel #ws-focus-timer-text { font-size: 34px !important; }
 }
+.ws-notes-toolbar { display:flex;align-items:center;gap:4px;flex-wrap:wrap;padding:8px 12px;border-bottom:1px solid var(--border-subtle); }
+.ws-notes-toolbar #ws-import-outline { margin-left:auto; }
+.ws-notes-toolbar span { color:var(--text-muted);font-size:.72rem; }
+.ws-notes-editor { min-height:260px;max-height:55vh;overflow:auto;padding:20px 24px;color:var(--text-primary);background:rgba(7,12,25,.32);font:400 1rem/1.75 var(--font-sans);outline:none;white-space:pre-wrap;overflow-wrap:anywhere; }
+.ws-notes-editor:empty::before { content:attr(data-placeholder);color:var(--text-muted); }
+.ws-notes-editor h1,.ws-notes-editor h2,.ws-notes-editor h3 { margin:1.1em 0 .4em;color:var(--text-primary);line-height:1.35; }
+.ws-notes-editor ul,.ws-notes-editor ol { padding-left:1.8em;margin:.4em 0; }
+.ws-notes-editor li { padding-left:.2em;margin:.2em 0; }
+.ws-notes-actions { padding:4px 12px 10px; }
+.ws-import-dialog { width:min(780px,calc(100vw - 24px));max-width:none; }
+.ws-import-dialog textarea { width:100%;min-height:180px;resize:vertical; }
+.ws-import-preview { max-height:32vh;overflow:auto;padding:12px 0; }
+.ws-import-preview label { display:block;padding:4px 8px; }
+.ws-import-preview .nested { padding-left:28px;color:var(--text-secondary); }
+@media(max-width:640px){.ws-notes-editor{padding:16px;min-height:50vh;font-size:.96rem}.ws-notes-toolbar{position:sticky;top:0;background:var(--bg-card);z-index:2}}

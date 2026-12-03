@@ -53,6 +53,7 @@ let pdfViewerState = {
 let pdfKeyHandler = null;
 let pdfKeyUpHandler = null;
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const renderOutlineHtml = nodes => nodes.map(n => { const title=`${n.numbering ? `${n.numbering}. ` : ''}${escapeHtml(n.text)}`; if(n.kind==='heading') return `<h2>${title}</h2>${n.children.length?`<ul>${renderOutlineHtml(n.children)}</ul>`:''}`; if(n.kind==='paragraph') return `<p>${title}</p>`; return `<li>${title}${n.children.length?`<ul>${renderOutlineHtml(n.children)}</ul>`:''}</li>`; }).join('');
 const formatVideoTime = seconds => {
   const n = Math.max(0, Math.floor(Number(seconds) || 0));
   return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
@@ -682,8 +683,9 @@ export function renderSubjects(container) {
             </section>
 
             <section class="ws-panel ws-tab-panel" id="ws-panel-outline" aria-label="Topic Outline">
-              <div class="ws-panel-header"><strong>TOPIC OUTLINE · ${subjectTopics.length}</strong><button class="btn btn-secondary btn-sm" id="ws-add-topic">+ Add Topic</button><button class="btn btn-primary btn-sm" id="ws-import-outline">Paste Outline</button></div>
-              ${subjectTopics.length?subjectTopics.map(t=>`<div style="padding:6px 12px;--outline-depth:${t.depth||0}"><label><input type="checkbox" data-topic-done="${escapeHtml(t.id)}" ${t.completed?'checked':''}> ${escapeHtml(t.name)}</label></div>`).join(''):'<p class="ws-empty-inline">No topics yet. Paste an outline to begin.</p>'}
+              <div class="ws-notes-toolbar"><button class="btn btn-ghost btn-sm" data-format="bold"><b>B</b></button><button class="btn btn-ghost btn-sm" data-format="italic"><i>I</i></button><button class="btn btn-ghost btn-sm" data-format="underline"><u>U</u></button><button class="btn btn-ghost btn-sm" data-format="insertUnorderedList">• List</button><button class="btn btn-ghost btn-sm" data-format="formatBlock" data-value="h2">Heading</button><button class="btn btn-secondary btn-sm" id="ws-import-outline">Paste Outline</button><span id="ws-notes-status">Saved</span></div>
+              <div id="ws-notes-editor" class="ws-notes-editor" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="Write or paste study notes here…">${subjectTopics.find(t=>t.kind==='document')?.content||''}</div>
+              <div class="ws-notes-actions"><button class="btn btn-ghost btn-sm" id="ws-add-topic">+ Add Topic</button></div>
             </section>
 
             <!-- ── 3. Resources Panel (collapsed by default) ────────────────── -->
@@ -988,11 +990,26 @@ export function renderSubjects(container) {
     container.querySelector('#btn-add-subject-task')?.addEventListener('click', openAddTask);
     container.querySelector('#btn-add-subject-task-empty')?.addEventListener('click', openAddTask);
 
-    container.querySelector('#ws-add-topic')?.addEventListener('click',()=>{const name=prompt('Topic name');if(name?.trim()){db.addTopic({subjectId:currentSubject.id,name:name.trim(),depth:0,completed:false});render()}});
-    container.querySelectorAll('[data-topic-done]').forEach(input=>input.addEventListener('change',()=>{db.updateTopic(input.dataset.topicDone,{completed:input.checked});render()}));
+    const editor=container.querySelector('#ws-notes-editor');let saveTimer,notesDirty=false;
+    const flushNotes=()=>{if(!notesDirty||!editor)return;clearTimeout(saveTimer);const existing=db.getTopics(currentSubject.id).find(t=>t.kind==='document');const record={subjectId:currentSubject.id,kind:'document',name:'Study notes',content:editor.innerHTML,depth:0};if(existing)db.updateTopic(existing.id,record);else db.addTopic(record);notesDirty=false};
+    const pageWindow=container.ownerDocument.defaultView;pageWindow.addEventListener('pagehide',flushNotes,{once:true});
+    const documentTopic=()=>db.getTopics(currentSubject.id).find(t=>t.kind==='document');
+    const persistNotes=()=>{if(!editor||!notesDirty)return;const existing=documentTopic();const record={subjectId:currentSubject.id,kind:'document',name:'Study notes',content:editor.innerHTML,depth:0};if(existing)db.updateTopic(existing.id,record);else db.addTopic(record);notesDirty=false;container.querySelector('#ws-notes-status').textContent='Saved'};
+    editor?.addEventListener('input',()=>{notesDirty=true;container.querySelector('#ws-notes-status').textContent='Saving…';clearTimeout(saveTimer);saveTimer=setTimeout(persistNotes,350)});
+    editor?.addEventListener('blur',persistNotes);
+    container.querySelectorAll('[data-format]').forEach(button=>button.addEventListener('click',()=>{editor?.focus();document.execCommand(button.dataset.format,false,button.dataset.value||null)}));
+    container.querySelector('#ws-add-topic')?.addEventListener('click',()=>{editor?.focus();document.execCommand('insertHTML',false,'<h2>New topic</h2><ul><li>Subtopic</li></ul>')});
     container.querySelector('#ws-import-outline')?.addEventListener('click',()=>{
-      const dialog=document.createElement('dialog');dialog.className='modal';dialog.innerHTML='<form method="dialog"><h3>Paste Topic Outline</h3><textarea rows="12" style="width:100%" placeholder="Paste headings, numbering, and bullets"></textarea><div class="modal-footer"><button value="cancel">Cancel</button><button type="button" data-import>Import Outline</button></div></form>';document.body.append(dialog);dialog.showModal();
-      dialog.querySelector('[data-import]').addEventListener('click',()=>{const rows=parseTopicOutline(dialog.querySelector('textarea').value);const save=(nodes,depth=0,parentId=null)=>nodes.forEach(n=>{const t=db.addTopic({subjectId:currentSubject.id,name:n.name,depth,parentId,completed:false});save(n.children||[],depth+1,t.id)});save(rows);dialog.close();dialog.remove();render()});dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+      const dialog=document.createElement('dialog');dialog.className='modal ws-import-dialog';dialog.innerHTML='<form method="dialog"><h3>Import study outline</h3><textarea rows="9" placeholder="Paste numbered headings, bullets, or notes"></textarea><div class="ws-import-preview" hidden></div><div class="modal-footer"><button type="button" data-clear>Clear</button><button value="cancel">Cancel</button><button type="button" data-preview>Preview</button><button type="button" data-add-entry hidden>+ Add entry</button><button type="button" data-import hidden>Append to notes</button></div></form>';document.body.append(dialog);dialog.showModal();
+      const input=dialog.querySelector('textarea'),preview=dialog.querySelector('.ws-import-preview');let parsed=[];
+      dialog.querySelector('[data-clear]').onclick=()=>{input.value='';preview.hidden=true;dialog.querySelector('[data-import]').hidden=true};
+      const atPath=path=>path.split('.').map(Number).reduce((nodes,i)=>nodes?.[i],parsed);
+      const drawPreview=()=>{const draw=(nodes,path='')=>nodes.map((n,i)=>{const key=path?`${path}.${i}`:`${i}`;return `<div class="ws-preview-entry" style="--depth:${n.depth||0}"><label><input data-edit-entry="${key}" value="${escapeHtml(`${n.numbering?n.numbering+'. ':''}${n.text}`)}"></label><button type="button" data-move="${key}" data-dir="-1" aria-label="Move up">↑</button><button type="button" data-move="${key}" data-dir="1" aria-label="Move down">↓</button><button type="button" data-indent="${key}" data-dir="-1" aria-label="Outdent">←</button><button type="button" data-indent="${key}" data-dir="1" aria-label="Indent">→</button><button type="button" data-remove-entry="${key}" aria-label="Delete entry">×</button></div>${draw(n.children,key)}`}).join('');preview.innerHTML=draw(parsed)};
+      dialog.querySelector('[data-preview]').onclick=()=>{parsed=parseTopicOutline(input.value);preview.hidden=false;drawPreview();dialog.querySelector('[data-import]').hidden=!parsed.length;dialog.querySelector('[data-add-entry]').hidden=false};
+      dialog.querySelector('[data-add-entry]').onclick=()=>{parsed.push({text:'New entry',kind:'heading',depth:0,numbering:'',children:[]});drawPreview()};
+      preview.addEventListener('input',e=>{const el=e.target.closest('[data-edit-entry]');if(el){const node=atPath(el.dataset.editEntry);if(node){const value=el.value;const match=value.match(/^([\w.]+)\.?\s+(.*)$/);if(match){node.numbering=match[1];node.text=match[2]}else{node.numbering='';node.text=value}}}});
+      preview.addEventListener('click',e=>{const remove=e.target.closest('[data-remove-entry]');if(remove){const path=remove.dataset.removeEntry.split('.').map(Number),i=path.pop(),arr=path.reduce((nodes,n)=>nodes[n].children,parsed);arr.splice(i,1);drawPreview();return}const button=e.target.closest('[data-indent],[data-move]');if(!button)return;const path=button.dataset.indent||button.dataset.move,parts=path.split('.').map(Number),i=parts.pop(),siblings=parts.reduce((nodes,n)=>nodes[n].children,parsed),item=siblings[i],dir=Number(button.dataset.dir);if(button.hasAttribute('data-move')){const j=i+dir;if(j>=0&&j<siblings.length)[siblings[i],siblings[j]]=[siblings[j],siblings[i]]}else if(dir===1&&i>0){siblings.splice(i,1);siblings[i-1].children.push(item)}else if(dir===-1&&parts.length){siblings.splice(i,1);const parentIndex=parts.pop(),parentSiblings=parts.reduce((nodes,n)=>nodes[n].children,parsed);parentSiblings.splice(parentIndex+1,0,item)}drawPreview()});
+      dialog.querySelector('[data-import]').onclick=()=>{const html=renderOutlineHtml(parsed);editor.focus();document.execCommand('insertHTML',false,html);editor.dispatchEvent(new Event('input',{bubbles:true}));dialog.close()};dialog.addEventListener('close',()=>dialog.remove(),{once:true});
     });
 
     // Toggle Hide Done Tasks
