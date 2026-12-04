@@ -279,6 +279,14 @@ class FocusApp {
     const session = db.addFocusSession({ ...sessionData, durationMinutes }, { recordOnly: true });
     const sub = sessionData.subjectId ? db.getSubjectById(sessionData.subjectId) : null;
     const top = sessionData.topicId ? db.getTopicById(sessionData.topicId) : null;
+    const reactionStickers = [
+      ['assets/session-celebration-sticker.png', 'Thumbs-up smiley'],
+      ['assets/session-reaction-grade.png', 'Smiley holding an A-plus grade'],
+      ['assets/session-reaction-cool.png', 'Cool smiley giving a thumbs-up'],
+      ['assets/session-reaction-timeout.jpg', 'Funny timeout reaction'],
+      ['assets/session-reaction-cat.jpg', 'Funny cat holding a clock']
+    ];
+    const [stickerSrc, stickerAlt] = reactionStickers[Math.floor(Math.random() * reactionStickers.length)];
 
     const modalHtml = `
       <dialog class="modal" id="session-log-dialog">
@@ -291,13 +299,7 @@ class FocusApp {
         </div>
         <div class="modal-body">
           <div class="session-complete-card">
-            <div class="session-reaction-stickers" aria-label="Your session reaction stickers">
-              <img src="assets/session-celebration-sticker.png" alt="Thumbs-up smiley sticker">
-              <img src="assets/session-reaction-grade.png" alt="Smiley holding an A-plus grade">
-              <img src="assets/session-reaction-cool.png" alt="Cool smiley giving a thumbs-up">
-              <img src="assets/session-reaction-timeout.jpg" alt="Funny timeout reaction">
-              <img src="assets/session-reaction-cat.jpg" alt="Funny cat holding a clock">
-            </div>
+            <img class="session-reaction-sticker" src="${stickerSrc}" alt="${stickerAlt}">
             <div class="session-complete-copy">
               <span class="session-complete-eyebrow">Nice work!</span>
               <div class="session-complete-duration">${formatStudyMinutes(durationMinutes)}</div>
