@@ -158,7 +158,7 @@
   .study-logs-body,
   #study-logs-toggle svg { transition: none; }
 }
-.session-complete-card { position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:190px;padding:22px 18px;overflow:hidden;border:1px solid var(--border-card);border-radius:var(--radius-md);background:var(--bg-surface); }
+.session-complete-card { position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:190px;padding:22px 18px;overflow:hidden;border:0;border-radius:0;background:transparent; }
 .session-reaction-sticker { display:block;width:104px;height:104px;object-fit:contain;transform:rotate(-8deg);filter:drop-shadow(0 6px 5px rgba(0,0,0,.35));animation:session-sticker-pop .45s cubic-bezier(.2,1.5,.5,1) both; }
 .session-complete-copy { text-align:center; }
 .session-complete-eyebrow { color:#d6b6ff;font-size:.9rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase; }
