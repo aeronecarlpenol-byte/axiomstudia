@@ -2361,7 +2361,17 @@ body.ws-reader-active .ws-container { min-height: 0; flex: 1; }
 .ws-notes-editor h1,.ws-notes-editor h2,.ws-notes-editor h3 { margin:1.1em 0 .4em;color:var(--text-primary);line-height:1.35; }
 .ws-notes-editor ul,.ws-notes-editor ol { padding-left:1.8em;margin:.4em 0; }
 .ws-notes-editor li { padding-left:.2em;margin:.2em 0; }
-.ws-notes-toolbar #ws-checklist-toggle[aria-pressed="true"] { border:1px solid #bd9bf0;color:#e4d2ff;background:rgba(105,75,145,.28); }
+.ws-checklist-control { position:relative;display:inline-flex;align-items:stretch;height:38px;background:#e4e8eb;border-radius:5px;color:#30363b; }
+.ws-checklist-control button { border:0;background:transparent;color:inherit;cursor:pointer; }
+.ws-checklist-main { display:grid;place-items:center;width:48px;padding:5px 8px;border-radius:5px 0 0 5px; }
+.ws-checklist-main svg { width:32px;height:28px;fill:none;stroke:currentColor;stroke-width:4;stroke-linecap:square;stroke-linejoin:miter; }
+.ws-checklist-menu-toggle { display:grid;place-items:center;width:25px;padding:0 5px;border-left:1px solid rgba(45,52,57,.12)!important;border-radius:0 5px 5px 0; }
+.ws-checklist-menu-toggle svg { width:15px;height:15px;fill:#30363b; }
+.ws-checklist-control button:hover,.ws-checklist-control button[aria-pressed="true"],.ws-checklist-menu-toggle[aria-expanded="true"] { background:#cbd2d7; }
+.ws-checklist-menu { position:absolute;z-index:5;top:calc(100% + 5px);left:0;min-width:170px;padding:4px;background:var(--bg-card);border:1px solid var(--border-card);box-shadow:0 8px 24px rgba(0,0,0,.35); }
+.ws-checklist-menu[hidden] { display:none; }
+.ws-checklist-menu button { display:block;width:100%;padding:8px 10px;text-align:left;color:var(--text-primary); }
+.ws-checklist-menu button:hover { background:rgba(185,154,232,.16); }
 .ws-notes-editor li.ws-check-item { list-style:none;position:relative;padding-left:1.9em; }
 .ws-notes-editor .ws-note-check { position:absolute;left:0;top:.35em;width:1.05em;height:1.05em;border:1.5px solid #b99ae8;border-radius:2px;cursor:pointer;vertical-align:middle; }
 .ws-notes-editor li.is-checked > .ws-note-check { background:#b99ae8; }

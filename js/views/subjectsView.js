@@ -548,7 +548,7 @@ export function renderSubjects(container) {
             </section>
 
             <section class="ws-panel ws-tab-panel" id="ws-panel-outline" aria-label="Topic Outline">
-              <div class="ws-notes-toolbar"><button class="btn btn-ghost btn-sm" data-format="bold"><b>B</b></button><button class="btn btn-ghost btn-sm" data-format="italic"><i>I</i></button><button class="btn btn-ghost btn-sm" data-format="underline"><u>U</u></button><button class="btn btn-ghost btn-sm" data-format="insertUnorderedList">• List</button><button class="btn btn-ghost btn-sm" data-format="formatBlock" data-value="h2">Heading</button><button class="btn btn-ghost btn-sm" id="ws-checklist-toggle" aria-pressed="false">☐ To-do list</button><button class="btn btn-secondary btn-sm" id="ws-import-outline">Paste Outline</button><span id="ws-notes-status">Saved</span></div>
+              <div class="ws-notes-toolbar"><button class="btn btn-ghost btn-sm" data-format="bold"><b>B</b></button><button class="btn btn-ghost btn-sm" data-format="italic"><i>I</i></button><button class="btn btn-ghost btn-sm" data-format="underline"><u>U</u></button><button class="btn btn-ghost btn-sm" data-format="insertUnorderedList">• List</button><button class="btn btn-ghost btn-sm" data-format="formatBlock" data-value="h2">Heading</button><div class="ws-checklist-control"><button class="ws-checklist-main" id="ws-checklist-toggle" type="button" aria-label="Toggle checklist" title="Checklist" aria-pressed="false"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="m5 13 5 5 9-10M24 14h19M5 34l5 5 9-10M24 35h19"/></svg></button><button class="ws-checklist-menu-toggle" type="button" aria-label="Checklist options" aria-expanded="false" aria-controls="ws-checklist-menu"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5z"/></svg></button><div class="ws-checklist-menu" id="ws-checklist-menu" hidden><button type="button" data-checklist-action="on">Apply checklist</button><button type="button" data-checklist-action="off">Remove checklist</button></div></div><button class="btn btn-secondary btn-sm" id="ws-import-outline">Paste Outline</button><span id="ws-notes-status">Saved</span></div>
               <div id="ws-notes-editor" class="ws-notes-editor" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="Write or paste study notes here…">${subjectTopics.find(t=>t.kind==='document')?.content||''}</div>
               <div class="ws-notes-actions"><button class="btn btn-ghost btn-sm" id="ws-add-topic">+ Add Topic</button></div>
             </section>
@@ -863,7 +863,6 @@ export function renderSubjects(container) {
       if(!editor||!checklistButton)return;
       checklistButton.setAttribute('aria-pressed',String(enabled));
       checklistButton.classList.toggle('active',enabled);
-      checklistButton.textContent=enabled?'☑ To-do list: On':'☐ To-do list: Off';
       editor.classList.toggle('ws-checklist-mode',enabled);
       editor.querySelectorAll('li').forEach(li=>{
         li.classList.toggle('ws-check-item',enabled);
@@ -875,6 +874,9 @@ export function renderSubjects(container) {
     };
     if(editor&&checklistButton){const hasChecklist=!!editor.querySelector('li.ws-check-item');setChecklistMode(hasChecklist)}
     checklistButton?.addEventListener('click',()=>{editor?.focus();setChecklistMode(checklistButton.getAttribute('aria-pressed')!=='true')});
+    const checklistMenu=container.querySelector('#ws-checklist-menu'),checklistMenuToggle=container.querySelector('.ws-checklist-menu-toggle');
+    checklistMenuToggle?.addEventListener('click',()=>{const open=checklistMenuToggle.getAttribute('aria-expanded')!=='true';checklistMenuToggle.setAttribute('aria-expanded',String(open));checklistMenu.hidden=!open});
+    checklistMenu?.addEventListener('click',event=>{const action=event.target.closest('[data-checklist-action]')?.dataset.checklistAction;if(!action)return;editor?.focus();setChecklistMode(action==='on');checklistMenu.hidden=true;checklistMenuToggle?.setAttribute('aria-expanded','false')});
     editor?.addEventListener('click',event=>{const marker=event.target.closest('[data-note-check]');if(!marker||!editor.contains(marker))return;event.preventDefault();const item=marker.parentElement;item.classList.toggle('is-checked');marker.setAttribute('aria-checked',String(item.classList.contains('is-checked')));editor.dispatchEvent(new Event('input',{bubbles:true}))});
     editor?.addEventListener('keydown',event=>{const marker=event.target.closest('[data-note-check]');if(marker&&(event.key===' '||event.key==='Enter')){event.preventDefault();marker.click()}});
     container.querySelector('#ws-add-topic')?.addEventListener('click',()=>{editor?.focus();document.execCommand('insertHTML',false,'<h2>New topic</h2><ul><li>Subtopic</li></ul>')});
