@@ -15,6 +15,17 @@ export async function resolveResourceName({ customName = '', file = null, url = 
   if (file?.name) return cleanTitle(file.name);
 
   const parsed = parseYouTubeResource(url);
+  if (parsed?.playlistId) {
+    try {
+      const endpoint = new URL('https://noembed.com/embed');
+      endpoint.searchParams.set('url', `https://www.youtube.com/playlist?list=${parsed.playlistId}`);
+      const response = await fetch(endpoint, { signal: AbortSignal.timeout(2500) });
+      if (response.ok) {
+        const title = cleanTitle((await response.json()).title);
+        if (title && !/^youtube playlist(?:\s*[·-].*)?$/i.test(title)) return title;
+      }
+    } catch { /* Playlist metadata can be unavailable for private or restricted lists. */ }
+  }
   if (parsed?.videoId) {
     try {
       const endpoint = new URL('https://www.youtube.com/oembed');

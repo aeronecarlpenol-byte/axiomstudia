@@ -15,6 +15,7 @@ export function renderResources(container) {
   let term = db.getAcademicPeriod().semester || '1st Semester';
   const collapsed = new Set();
   const collapsedFolders = new Set();
+  const playlistTitleLookups = new Set();
 
   function render() {
     const resources = db.getResources().filter(resource => {
@@ -22,6 +23,20 @@ export function renderResources(container) {
       const resourceTerm = resource.academicPeriod?.semester || subject?.academicPeriod?.semester || db.getAcademicPeriod().semester;
       return !term || resourceTerm === term || (!resource.subjectId && !resource.academicPeriod);
     });
+    for (const resource of resources) {
+      const parsed = parseYouTubeResource(resource.url || resource.youtubeUrl || '');
+      const playlistId = resource.playlistId || parsed?.playlistId;
+      if (!playlistId || !/^youtube playlist(?:\s*[·-].*)?$/i.test(String(resource.title || '').trim()) || playlistTitleLookups.has(resource.id)) continue;
+      playlistTitleLookups.add(resource.id);
+      resolveResourceName({ url: resource.url || resource.youtubeUrl || '' }).then(title => {
+        if (!title || /^youtube playlist(?:\s*[·-].*)?$/i.test(title)) return;
+        const current = db.getResources().find(item => item.id === resource.id);
+        if (current && /^youtube playlist(?:\s*[·-].*)?$/i.test(String(current.title || '').trim())) {
+          db.updateResource(resource.id, { title });
+          if (container.isConnected) render();
+        }
+      }).catch(() => {});
+    }
     const folders = db.getResourceFolders();
     const subjects = db.getSubjectsForPeriod({ semester: term, schoolYear: db.getAcademicPeriod().schoolYear });
     const subjectIds = new Set(subjects.map(s => s.id));
@@ -337,8 +352,8 @@ function showAddResourceModal(onComplete, selectedSubjectId = '') {
       url,
       description: formData.get('description'),
       category: formData.get('category'),
-      type,
       ...(parsed || {}),
+      type: parsed?.playlistId ? 'playlist' : parsed?.videoId ? 'youtube' : type,
       ...(videoId ? { videoId, youtubeUrl: url, lastPlaybackPosition: 0, lastStudiedAt: null } : {}),
       dateAdded: new Date().toISOString(),
       subjectId: formData.get('subjectId') || null,

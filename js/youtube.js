@@ -93,7 +93,7 @@ export function mountYouTubeViewer(element, resource, onError, controls = {}) {
   iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen';
   iframe.allowFullscreen = true;
   iframe.referrerPolicy = 'strict-origin-when-cross-origin';
-  const url = new URL(`https://www.youtube.com/embed/${videoId || 'videoseries'}`);
+  const url = new URL(playlistId ? 'https://www.youtube.com/embed' : `https://www.youtube.com/embed/${videoId}`);
   url.search = new URLSearchParams({ enablejsapi: '1', autoplay: '0', controls: '1', fs: '1', playsinline: '1', start: String(start) });
   if (playlistId) {
     url.searchParams.set('listType', 'playlist');
@@ -154,7 +154,7 @@ export function mountYouTubeViewer(element, resource, onError, controls = {}) {
     if (disposed || failed || !iframe.isConnected) return;
     readyTimeout = setTimeout(() => fail('YouTube is not responding. Check your connection or content blocker, try again, or open this video on YouTube.'), 25000);
     player = new YT.Player(iframe, {
-      videoId,
+      ...(!playlistId && videoId ? { videoId } : {}),
       playerVars: { start, autoplay: 0, playsinline: 1, controls: 1, fs: 1, origin: window.location.origin,
         ...(playlistId ? { listType: 'playlist', list: playlistId, index: Number(url.searchParams.get('index')) } : {}) },
       events: {
