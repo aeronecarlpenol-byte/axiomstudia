@@ -158,15 +158,17 @@
   .study-logs-body,
   #study-logs-toggle svg { transition: none; }
 }
-.session-complete-card { position:relative;display:flex;align-items:center;justify-content:center;gap:18px;min-height:160px;padding:24px 20px;overflow:hidden;border:1px solid rgba(185,154,232,.28);border-radius:16px;background:radial-gradient(ellipse at 18% 25%,rgba(185,154,232,.18),transparent 42%),linear-gradient(135deg,rgba(12,19,38,.98),rgba(24,18,37,.98)); }
+.session-complete-card { position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:190px;padding:22px 18px;overflow:hidden;border:1px solid rgba(185,154,232,.28);border-radius:16px;background:radial-gradient(ellipse at 18% 25%,rgba(185,154,232,.18),transparent 42%),linear-gradient(135deg,rgba(12,19,38,.98),rgba(24,18,37,.98)); }
 .session-complete-card::before,.session-complete-card::after { position:absolute;content:"✦";color:#d9b8ff;opacity:.8; }
 .session-complete-card::before { top:18px;right:24px;font-size:20px;transform:rotate(16deg); }
 .session-complete-card::after { bottom:18px;left:24px;font-size:14px;transform:rotate(-12deg); }
-.session-celebration-sticker { flex:none;font-size:76px;line-height:1;transform:rotate(-12deg);filter:drop-shadow(2px 0 #fff) drop-shadow(-2px 0 #fff) drop-shadow(0 2px #fff) drop-shadow(0 -2px #fff) drop-shadow(0 8px 6px rgba(0,0,0,.35));animation:session-sticker-pop .5s cubic-bezier(.2,1.5,.5,1) both; }
+.session-reaction-stickers { display:flex;align-items:center;justify-content:center;gap:4px;width:100%; }
+.session-reaction-stickers img { display:block;width:clamp(48px,14vw,72px);height:clamp(48px,14vw,72px);object-fit:contain;transform:rotate(-4deg);filter:drop-shadow(1px 0 #fff) drop-shadow(-1px 0 #fff) drop-shadow(0 1px #fff) drop-shadow(0 -1px #fff) drop-shadow(0 5px 4px rgba(0,0,0,.32));animation:session-sticker-pop .5s cubic-bezier(.2,1.5,.5,1) both; }
+.session-reaction-stickers img:nth-child(2){transform:rotate(8deg);animation-delay:.05s}.session-reaction-stickers img:nth-child(3){transform:rotate(-7deg);animation-delay:.1s}.session-reaction-stickers img:nth-child(4){transform:rotate(5deg);animation-delay:.15s}.session-reaction-stickers img:nth-child(5){transform:rotate(-9deg);animation-delay:.2s}
 .session-complete-copy { text-align:center; }
 .session-complete-eyebrow { color:#d6b6ff;font-size:.9rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase; }
 .session-complete-duration { margin-top:4px;color:#fff;font:800 clamp(2rem,8vw,3rem)/1.1 var(--font-mono);text-shadow:0 0 20px rgba(185,154,232,.3); }
 .session-complete-label { margin-top:3px;color:var(--text-secondary);font-size:.82rem; }
 .session-complete-context { margin-top:12px;color:var(--text-primary);font-size:.86rem; }
-@keyframes session-sticker-pop { from { opacity:0;transform:rotate(-28deg) scale(.45); } to { opacity:1;transform:rotate(-12deg) scale(1); } }
-@media(max-width:420px) { .session-complete-card { gap:10px;padding:20px 12px; } .session-celebration-sticker { font-size:58px; } }
+@keyframes session-sticker-pop { from { opacity:0;scale:.45; } to { opacity:1;scale:1; } }
+@media(max-width:420px) { .session-complete-card { gap:10px;padding:18px 8px; } .session-reaction-stickers { gap:0; } }

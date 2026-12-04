@@ -291,7 +291,13 @@ class FocusApp {
         </div>
         <div class="modal-body">
           <div class="session-complete-card">
-            <div class="session-celebration-sticker" role="img" aria-label="Thumbs up celebration">👍</div>
+            <div class="session-reaction-stickers" aria-label="Your session reaction stickers">
+              <img src="assets/session-celebration-sticker.png" alt="Thumbs-up smiley sticker">
+              <img src="assets/session-reaction-grade.png" alt="Smiley holding an A-plus grade">
+              <img src="assets/session-reaction-cool.png" alt="Cool smiley giving a thumbs-up">
+              <img src="assets/session-reaction-timeout.jpg" alt="Funny timeout reaction">
+              <img src="assets/session-reaction-cat.jpg" alt="Funny cat holding a clock">
+            </div>
             <div class="session-complete-copy">
               <span class="session-complete-eyebrow">Nice work!</span>
               <div class="session-complete-duration">${formatStudyMinutes(durationMinutes)}</div>
