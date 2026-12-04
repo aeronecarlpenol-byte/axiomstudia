@@ -1,5 +1,5 @@
 import { db } from '../db.js';
-import { studentFields, validateStudentDetails, saveStudentDetails } from '../studentProfile.js';
+import { setupFields, validateStudentDetails, saveStudentDetails } from '../studentProfile.js';
 
 export function renderWelcome(container) {
   const profile = db.getUserProfile() || {};
@@ -8,7 +8,7 @@ export function renderWelcome(container) {
       <div class="jjk-welcome-art" aria-hidden="true"></div>
       <h1 id="welcome-heading">Welcome to Axiom Studia</h1>
       <form id="welcome-form" novalidate>
-        ${studentFields.map(({ key, label, placeholder, autocomplete }) => `
+        ${setupFields.map(({ key, label, placeholder, autocomplete }) => `
           <div class="form-group">
             <label class="form-label" for="welcome-${key}">${label}</label>
             <input id="welcome-${key}" name="${key}" type="text" required maxlength="200"
@@ -20,7 +20,7 @@ export function renderWelcome(container) {
       </form>
     </section>`;
   const form = container.querySelector('form');
-  for (const { key } of studentFields) form.elements.namedItem(key).value = profile[key] || '';
+  for (const { key } of setupFields) form.elements.namedItem(key).value = profile[key] || '';
   // Hash changes must not discard a failed save or an in-progress form.
   form.addEventListener('input', e => {
     e.target.setCustomValidity('');
@@ -30,7 +30,7 @@ export function renderWelcome(container) {
   });
   form.addEventListener('submit', async e => {
     e.preventDefault();
-    const details = validateStudentDetails(form);
+    const details = validateStudentDetails(form, setupFields);
     if (!details) return;
     const button = form.querySelector('button');
     const status = form.querySelector('[role="status"]');

@@ -1,17 +1,23 @@
-# Axiom Studia cloud setup
+# Axiom Studia — Cloud Setup
 
-The Axiom Studia project (`khrzpwwpnjgoyrhcbrvc`) is connected. Its database schema,
-row-level access rules, and anonymous sign-ins were installed and verified on
-October 31, 2026. The public URL and publishable key are in `js/cloudConfig.js`.
+This guide explains how Axiom Studia connects to Supabase. It covers initial
+project setup, the app's access protections, synchronization, recovery, and
+checks to run before or after deployment. Cloud sync is optional; the app can
+also run locally.
+
+The current Axiom Studia project (`khrzpwwpnjgoyrhcbrvc`) is already connected.
+Its database schema, row-level access rules, and anonymous sign-ins were installed
+and verified on October 31, 2026. The public URL and publishable key are in
+`js/cloudConfig.js`.
 The owner's confirmed application account was added as the sole admin in the
 private UUID allowlist on November 3, 2026. Its identity and credentials are kept
 out of frontend configuration and this public repository. A Supabase dashboard
 login is separate from an application's Authentication user.
 
-GitHub Pages can still host the app; Supabase provides the authenticated API and
-Postgres database server. Existing browser data is retained as the recovery copy.
-The instructions below document setup for a new project; do not rerun the first
-migration in this already-configured project.
+GitHub Pages can host the static app while Supabase provides its authenticated
+API and Postgres database. Existing browser data is retained as a recovery copy.
+The numbered steps below are for setting up a new Supabase project. Since the
+current project is already configured, do not rerun its initial migration.
 
 1. Create a Supabase project at https://supabase.com/dashboard. Enable anonymous
    sign-ins under Authentication settings and keep new user signups enabled so

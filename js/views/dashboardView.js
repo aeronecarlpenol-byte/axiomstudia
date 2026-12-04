@@ -8,6 +8,7 @@ import { mountFocusHistory } from './focusHistory.js';
 
 import { db } from '../db.js';
 import { taskScheduledDate } from '../taskSchedule.js';
+import { CALENDAR_TYPES } from '../calendarClassification.js';
 import { formatStudyMinutes } from '../studyTime.js';
 import { timer } from '../timer.js';
 import { showCreateTaskModal, showEditTaskModal } from './tasksView.js';
@@ -128,12 +129,14 @@ export function renderDashboard(container) {
         if (examDay === todayStr) status = 'today';
         else if (examDay === db.getTodayDate(tomorrow)) status = 'tomorrow';
 
+        const eventType = ex.eventType || 'exam';
         upcomingDeadlines.push({
           id: ex.id,
           title: ex.title || 'Event',
           type: 'exam',
-          taskType: 'exam',
-          subjectCode: subject?.code || 'EXAM',
+          taskType: eventType,
+          eventType,
+          subjectCode: subject?.code || (CALENDAR_TYPES[eventType] || 'Exam').toUpperCase(),
           subjectColor: subject?.color || '#ec4899',
           deadline: ex.date,
           status,

@@ -7,14 +7,16 @@ export const studentFields = [
   { key: 'major', label: 'Course / Program', placeholder: 'BS Electronics Engineering' }
 ];
 
+export const setupFields = [studentFields[0]];
+
 export function profileComplete(profile = db.getUserProfile()) {
-  return studentFields.every(({ key }) => typeof profile?.[key] === 'string' && profile[key].trim());
+  return typeof profile?.name === 'string' && profile.name.trim().length > 0;
 }
 
-export function validateStudentDetails(form) {
+export function validateStudentDetails(form, fields = studentFields) {
   let firstInvalid;
   const details = {};
-  for (const { key, label } of studentFields) {
+  for (const { key, label } of fields) {
     const input = form.elements.namedItem(key);
     details[key] = input.value.trim();
     const message = details[key] ? '' : `Enter your ${label.toLowerCase()}.`;

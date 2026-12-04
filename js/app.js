@@ -287,56 +287,21 @@ class FocusApp {
             <span style="color: var(--accent-emerald); font-size: 1.25rem;">✓</span>
             <h3>SESSION COMPLETE</h3>
           </div>
-          <button type="button" class="btn btn-ghost btn-sm" id="cancel-session-log-btn" aria-label="Cancel session assessment" title="Cancel">✕</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="cancel-session-log-btn" aria-label="Close session summary" title="Close">✕</button>
         </div>
         <div class="modal-body">
-          <form id="session-complete-form">
-            <div style="padding: var(--space-3); background: var(--bg-surface); border-radius: var(--radius-md); margin-bottom: var(--space-4); display: flex; justify-content: space-between;">
-              <span>Focus Duration: <b style="font-family: var(--font-mono); color: var(--accent-primary);">${formatStudyMinutes(durationMinutes)}</b></span>
-              <span>${sub ? sub.code : 'General'} ${top ? `· ${top.name}` : ''}</span>
+          <div class="session-complete-card">
+            <div class="session-celebration-sticker" role="img" aria-label="Thumbs up celebration">👍</div>
+            <div class="session-complete-copy">
+              <span class="session-complete-eyebrow">Nice work!</span>
+              <div class="session-complete-duration">${formatStudyMinutes(durationMinutes)}</div>
+              <div class="session-complete-label">Focus Duration</div>
+              <div class="session-complete-context">${sub ? sub.code : 'General Study'}${top ? ` · ${top.name}` : ''}</div>
             </div>
-
-            <div class="form-group">
-              <label class="form-label">Did you accomplish your session goal?</label>
-              <div style="display: flex; gap: var(--space-4); font-size: 0.85rem; margin-top: 4px;">
-                <label style="display: flex; align-items: center; gap: 4px; cursor: pointer;">
-                  <input type="radio" name="completedGoal" value="finished" checked /> Finished
-                </label>
-                <label style="display: flex; align-items: center; gap: 4px; cursor: pointer;">
-                  <input type="radio" name="completedGoal" value="partial" /> Partially Finished
-                </label>
-                <label style="display: flex; align-items: center; gap: 4px; cursor: pointer;">
-                  <input type="radio" name="completedGoal" value="not_finished" /> Not Finished
-                </label>
-              </div>
-            </div>
-
-            <div class="form-row">
-              <div class="form-group">
-                <label class="form-label">Subject Difficulty (1 = Easy, 5 = Severe)</label>
-                <select name="difficulty">
-                  <option value="1">1</option>
-                  <option value="2">2</option>
-                  <option value="3" selected>3</option>
-                  <option value="4">4</option>
-                  <option value="5">5</option>
-                </select>
-              </div>
-              <div class="form-group">
-                <label class="form-label">Post-Session Confidence (1 = Low, 5 = Confident)</label>
-                <select name="confidence">
-                  <option value="1">1</option>
-                  <option value="2">2</option>
-                  <option value="3">3</option>
-                  <option value="4" selected>4</option>
-                  <option value="5">5</option>
-                </select>
-              </div>
-            </div>
-          </form>
+          </div>
         </div>
         <div class="modal-footer">
-          <button class="btn btn-primary" id="save-session-log-btn">Save Study Log & Update Mastery</button>
+          <button class="btn btn-primary" id="save-session-log-btn">Done</button>
         </div>
       </dialog>
     `;
@@ -354,17 +319,7 @@ class FocusApp {
     dialog.querySelector('#cancel-session-log-btn').addEventListener('click', () => dialog.close());
 
     dialog.querySelector('#save-session-log-btn').addEventListener('click', () => {
-      const form = dialog.querySelector('#session-complete-form');
-      const fd = new FormData(form);
-
-      db.addFocusSession({
-        ...session,
-        completedGoal: fd.get('completedGoal'),
-        difficulty: parseInt(fd.get('difficulty'), 10),
-        confidence: parseInt(fd.get('confidence'), 10),
-        whatLearned: fd.get('whatLearned') || '',
-        whatToReview: fd.get('whatToReview') || ''
-      });
+      db.addFocusSession(session);
 
       dialog.close();
 

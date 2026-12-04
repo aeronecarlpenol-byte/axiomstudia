@@ -179,12 +179,12 @@ function studyLogRows(sessions) {
           ${formatStudyMinutes(sess.durationMinutes)}
         </td>
         <td style="padding: var(--space-3);">
-          <span class="badge ${sess.completedGoal === 'finished' ? 'badge-emerald' : 'badge-amber'}">
-            ${sess.completedGoal || 'Finished'}
+          <span class="badge ${sess.completedGoal === 'finished' ? 'badge-emerald' : sess.completedGoal ? 'badge-amber' : 'badge-cyan'}">
+            ${sess.completedGoal || 'Session logged'}
           </span>
         </td>
         <td style="padding: var(--space-3); font-family: var(--font-mono); font-size: 0.8rem;">
-          Diff: ${sess.difficulty || 3}/5 · Conf: ${sess.confidence || 4}/5
+          ${sess.difficulty != null ? `Diff: ${sess.difficulty}/5` : ''}${sess.difficulty != null && sess.confidence != null ? ' · ' : ''}${sess.confidence != null ? `Conf: ${sess.confidence}/5` : ''}${sess.difficulty == null && sess.confidence == null ? '—' : ''}
         </td>
         <td style="padding: var(--space-3); color: var(--text-secondary); max-width: 280px;">
           ${sess.whatLearned ? `<div><b>Learned:</b> ${sess.whatLearned}</div>` : ''}
