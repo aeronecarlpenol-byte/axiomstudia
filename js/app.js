@@ -330,9 +330,6 @@ class FocusApp {
       db.addFocusSession(session);
 
       dialog.close();
-
-      // Navigate to Analytics to view the updated study telemetry
-      window.location.hash = '#analytics';
     });
   }
 
