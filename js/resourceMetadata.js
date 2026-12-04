@@ -17,14 +17,24 @@ export async function resolveResourceName({ customName = '', file = null, url = 
   const parsed = parseYouTubeResource(url);
   if (parsed?.playlistId) {
     try {
-      const endpoint = new URL('https://noembed.com/embed');
+      const endpoint = new URL('https://www.youtube.com/oembed');
       endpoint.searchParams.set('url', `https://www.youtube.com/playlist?list=${parsed.playlistId}`);
-      const response = await fetch(endpoint, { signal: AbortSignal.timeout(2500) });
+      endpoint.searchParams.set('format', 'json');
+      const response = await fetch(endpoint, { signal: AbortSignal.timeout(2200) });
       if (response.ok) {
         const title = cleanTitle((await response.json()).title);
         if (title && !/^youtube playlist(?:\s*[·-].*)?$/i.test(title)) return title;
       }
-    } catch { /* Playlist metadata can be unavailable for private or restricted lists. */ }
+    } catch { /* Try the fallback metadata provider next. */ }
+    try {
+      const endpoint = new URL('https://noembed.com/embed');
+      endpoint.searchParams.set('url', `https://www.youtube.com/playlist?list=${parsed.playlistId}`);
+      const response = await fetch(endpoint, { signal: AbortSignal.timeout(2200) });
+      if (response.ok) {
+        const title = cleanTitle((await response.json()).title);
+        if (title && !/^youtube playlist(?:\s*[·-].*)?$/i.test(title)) return title;
+      }
+    } catch { /* Private or restricted playlists may not publish metadata. */ }
   }
   if (parsed?.videoId) {
     try {

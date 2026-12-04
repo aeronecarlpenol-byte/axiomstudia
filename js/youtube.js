@@ -85,6 +85,8 @@ export function mountYouTubeViewer(element, resource, onError, controls = {}) {
   let ready = false;
   let failed = false;
   let readyTimeout = null;
+  let playlistRenderVersion = 0;
+  let renderedPlaylistKey = '';
   const start = Math.max(0, Math.floor(Number(resource.lastPlaybackPosition) || 0));
   const iframe = document.createElement('iframe');
   iframe.id = element.id;
@@ -129,6 +131,67 @@ export function mountYouTubeViewer(element, resource, onError, controls = {}) {
     if (data?.title && controls.title) controls.title.textContent = data.title;
     for (const button of [controls.previous, controls.next]) if (button) button.disabled = !player.getPlaylist?.()?.length;
   };
+  const renderPlaylist = async () => {
+    if (!playlistId || !controls.playlist || disposed || !player) return;
+    const videoIds = player.getPlaylist?.() || [];
+    if (!videoIds.length) return;
+    const panel = controls.playlist;
+    const playlistKey = videoIds.join(',');
+    if (playlistKey === renderedPlaylistKey) {
+      const activeIndex = player.getPlaylistIndex?.() || 0;
+      panel.querySelectorAll('.ws-youtube-playlist-item').forEach(button => button.setAttribute('aria-current', String(Number(button.dataset.index) === activeIndex)));
+      return;
+    }
+    const version = ++playlistRenderVersion;
+    renderedPlaylistKey = playlistKey;
+    const heading = document.createElement('h3');
+    heading.textContent = `Playlist · ${videoIds.length} videos`;
+    const list = document.createElement('div');
+    list.className = 'ws-youtube-playlist-list';
+    const buttons = videoIds.map((id, index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'ws-youtube-playlist-item';
+      button.dataset.index = String(index);
+      button.setAttribute('aria-current', String(index === (player.getPlaylistIndex?.() || 0)));
+      const number = document.createElement('span');
+      number.className = 'ws-youtube-playlist-number';
+      number.textContent = String(index + 1);
+      const thumbnail = document.createElement('img');
+      thumbnail.src = `https://i.ytimg.com/vi/${encodeURIComponent(id)}/mqdefault.jpg`;
+      thumbnail.alt = '';
+      thumbnail.loading = 'lazy';
+      const title = document.createElement('span');
+      title.className = 'ws-youtube-playlist-title';
+      title.textContent = `Video ${index + 1}`;
+      button.append(number, thumbnail, title);
+      list.append(button);
+      return { id, title };
+    });
+    panel.replaceChildren(heading, list);
+    const queue = [...buttons.entries()];
+    const worker = async () => {
+      while (queue.length && !disposed && version === playlistRenderVersion) {
+        const [index, item] = queue.shift();
+        try {
+          const endpoint = new URL('https://www.youtube.com/oembed');
+          endpoint.searchParams.set('url', `https://www.youtube.com/watch?v=${item.id}`);
+          endpoint.searchParams.set('format', 'json');
+          const response = await fetch(endpoint, { signal: AbortSignal.timeout(2500) });
+          if (response.ok) {
+            const metadata = await response.json();
+            if (metadata.title && version === playlistRenderVersion) item.title.textContent = metadata.title;
+          }
+        } catch { /* Keep the numbered fallback title. */ }
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(4, queue.length) }, worker));
+  };
+  controls.playlist?.addEventListener('click', event => {
+    const button = event.target.closest('.ws-youtube-playlist-item');
+    if (!button || !player || !ready) return;
+    player.playVideoAt(Number(button.dataset.index));
+  });
   const navigate = method => { if (ready && !failed) { savePosition(true); player?.[method]?.(); } };
   const previous = () => navigate('previousVideo');
   const next = () => navigate('nextVideo');
@@ -164,9 +227,13 @@ export function mountYouTubeViewer(element, resource, onError, controls = {}) {
           clearTimeout(loadTimeout);
           clearTimeout(readyTimeout);
           updateControls();
+          if (playlistId && !player.getPlaylist?.()?.length) {
+            player.cuePlaylist({ listType: 'playlist', list: playlistId, index: Number(url.searchParams.get('index')) || 0 });
+          }
+          renderPlaylist();
           interval = setInterval(() => savePosition(), 5000);
         },
-        onStateChange: event => { updateControls(); if ([YT.PlayerState.PAUSED, YT.PlayerState.ENDED, YT.PlayerState.PLAYING].includes(event.data)) savePosition(true); },
+        onStateChange: event => { updateControls(); renderPlaylist(); if ([YT.PlayerState.PAUSED, YT.PlayerState.ENDED, YT.PlayerState.PLAYING].includes(event.data)) savePosition(true); },
         onError: event => {
           if (disposed) return;
           const messages = {
