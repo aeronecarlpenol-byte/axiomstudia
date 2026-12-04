@@ -6,9 +6,9 @@ import { mountResourceNavigation } from '../resourceViewer.js';
  *
  * Structure:
  * 1. Subject Header: Name, code, instructor, short description
- * 2. Tasks to Study: Topics as study tasks with name, due date, priority, task type, and completion status
- * 3. Focus: Compact timer with Start/Pause/Reset, session tracking, today's time & total time
- * 4. Resources: Compact shelf supporting modules, notes, PDFs, drive links, videos, reviewers, etc.
+ * 2. Focus: Standalone compact timer with session tracking and study-time totals
+ * 3. Topic Outline: Editable subject-specific notes and outline importer
+ * 4. Resources: Compact shelf supporting modules, PDFs, drive links, videos, reviewers, etc.
  * 5. PDF Viewer: Embedded PDF.js viewer with file upload, page navigation, and zoom controls
  *
  * Note: Grades are maintained in their own dedicated #grades section.
@@ -17,12 +17,10 @@ import { mountResourceNavigation } from '../resourceViewer.js';
 import { db } from '../db.js';
 import { getQuoteForDate } from '../dailyQuotes.js';
 import { timer } from '../timer.js';
-import { taskScheduledDate } from '../taskSchedule.js';
 import { floatingTimer } from '../floatingTimer.js';
 import { formatStudyMinutes } from '../studyTime.js';
 import { durationPickerMarkup, mountDurationPicker } from '../durationPicker.js';
 import { JustStartEngine } from '../just-start.js';
-import { showCreateTaskModal, showEditTaskModal } from './tasksView.js';
 import { parseTopicOutline } from '../topicOutline.js';
 import { savePdfToStorage, getPdfFromStorage, deletePdfFromStorage } from '../pdfStorage.js';
 import { parseYouTubeUrl, parseYouTubeResource, mountYouTubeViewer } from '../youtube.js';
@@ -85,7 +83,6 @@ export function renderSubjects(container) {
   let timerUnsubscribe = null;
   let floatingChangeHandler = null;
   let durationPicker = null;
-  let hideSubjectCompleted = false;
   let viewerFullscreen = false;
   let disposeNavigation = null;
   const imageStates = new Map();
@@ -229,10 +226,7 @@ export function renderSubjects(container) {
     }
 
     // Per-subject data
-    const subjectTasks = db.getTasks().filter(t => t.subjectId === currentSubject.id);
     const subjectTopics = db.getTopics(currentSubject.id);
-    const pendingTasks = subjectTasks.filter(t => t.status !== 'completed');
-    const completedTasks = subjectTasks.filter(t => t.status === 'completed');
 
     const allResources = db.getResources() || [];
     const subjectResources = allResources.filter(r => r.subjectId === currentSubject.id);
@@ -258,40 +252,11 @@ export function renderSubjects(container) {
 
     const formatMins = formatStudyMinutes;
 
-    // Sort tasks: overdue first, then priority, then deadline
-    const priorityWeights = { urgent: 0, high: 1, medium: 2, low: 3 };
-    const sortedTasks = [...subjectTasks].sort((a, b) => {
-      const aDone = a.status === 'completed';
-      const bDone = b.status === 'completed';
-      if (aDone !== bDone) return aDone ? 1 : -1;
-      const sa = db.getTaskDeadlineStatus(a);
-      const sb = db.getTaskDeadlineStatus(b);
-      if (sa === 'overdue' && sb !== 'overdue') return -1;
-      if (sb === 'overdue' && sa !== 'overdue') return 1;
-      const pa = priorityWeights[a.priority] ?? 2;
-      const pb = priorityWeights[b.priority] ?? 2;
-      if (pa !== pb) return pa - pb;
-      if (a.deadline && b.deadline) return new Date(a.deadline) - new Date(b.deadline);
-      if (a.deadline) return -1;
-      if (b.deadline) return 1;
-      return 0;
-    });
-
-    // Automatically attach task inside the subject
-    let activeTaskId = timer.selectedTaskId;
-    const existingTask = activeTaskId ? db.getTaskById(activeTaskId) : null;
-    if (timer.state === 'idle' && !floatingTimer.active && (!existingTask || existingTask.subjectId !== currentSubject.id)) {
-      const topPending = pendingTasks.length > 0 ? pendingTasks[0] : (subjectTasks.length > 0 ? subjectTasks[0] : null);
-      if (topPending) {
-        timer.setContext(currentSubject.id, null, topPending.id);
-        activeTaskId = topPending.id;
-      } else {
-        timer.setContext(currentSubject.id, null, null);
-        activeTaskId = null;
-      }
+    // The workspace timer tracks time for the selected subject only. Tasks are
+    // managed separately from the timer in the dedicated Tasks section.
+    if (timer.state === 'idle' && !floatingTimer.active && (timer.selectedSubjectId !== currentSubject.id || timer.selectedTaskId)) {
+      timer.setContext(currentSubject.id, null, null);
     }
-    const currentFocusTask = activeTaskId ? db.getTaskById(activeTaskId) : null;
-    const focusSubjectTasks = subjectTasks.filter(t => t.status !== 'completed');
 
     // ── PDF Viewer: determine if we should show viewer or empty state
     const pdfIsOpen = !activeVideo && !activeWeb && !activeImage && !!(pdfViewerState.pdfDoc && pdfViewerState.subjectId === currentSubject.id && pdfViewerState.resourceId === activeResourceId);
@@ -508,7 +473,7 @@ export function renderSubjects(container) {
 
             <!-- Mobile Tabs (visible under 900px only) -->
             <div class="ws-mobile-tabs" id="ws-mobile-tabs">
-              <button class="ws-mobile-tab active" data-tab="study">⏱ Study Timer &amp; Tasks</button>
+              <button class="ws-mobile-tab active" data-tab="study">⏱ Study Timer</button>
               <button class="ws-mobile-tab" data-tab="outline">📚 Topic Outline</button>
               <button class="ws-mobile-tab" data-tab="resources">📁 Resources (${subjectResources.length})</button>
             </div>
@@ -517,8 +482,8 @@ export function renderSubjects(container) {
             <section class="ws-panel ws-timer-panel ws-tab-panel" id="ws-panel-timer" aria-label="Study Timer">
               <div class="ws-floating-indicator" id="ws-floating-indicator" hidden><span>⏱ Timer running in floating window</span><button type="button" class="btn btn-ghost btn-sm" id="ws-return-floating">Return timer</button></div>
               <div class="ws-timer-compact-header">
-                <div class="ws-timer-title-line" id="ws-focus-task-title" title="${escapeHtml(currentFocusTask ? currentFocusTask.title : (currentSubject.code || currentSubject.name))}">
-                  ${escapeHtml(currentFocusTask ? currentFocusTask.title : (currentSubject.code || currentSubject.name))}
+                <div class="ws-timer-title-line" id="ws-focus-subject-title" title="${escapeHtml(currentSubject.code || currentSubject.name)}">
+                  ${escapeHtml(currentSubject.code || currentSubject.name)}
                 </div>
                 ${activeResource ? `<div class="ws-studying-resource">Studying: ${activeVideo ? '▶' : activeResource.type === 'pdf' ? '📄' : '●'} ${escapeHtml(activeResource.title)}</div>` : ''}
                 <button class="btn btn-ghost btn-sm" id="ws-btn-toggle-fullscreen" style="font-size:0.75rem; padding:2px 8px;" title="Focus Fullscreen Mode" aria-pressed="false" aria-label="Enter timer fullscreen">⛶ Fullscreen</button>
@@ -562,35 +527,7 @@ export function renderSubjects(container) {
                     </select>
                   </div>
 
-                  ${subjectTasks.length > 0 ? `
-                    <div class="ws-task-picker-wrap">
-                      <label for="ws-focus-task-picker" class="ws-mini-label">ACTIVE TASK</label>
-                      <select id="ws-focus-task-picker" class="ws-mini-select" aria-label="Select study task">
-                        ${subjectTasks.map(t => `<option value="${t.id}" ${currentFocusTask?.id === t.id ? 'selected' : ''}>${t.status === 'completed' ? '✓ ' : '▶ '}${t.title}</option>`).join('')}
-                        <option value="" ${!currentFocusTask ? 'selected' : ''}>General ${escapeHtml(currentSubject.code || currentSubject.name)} Study</option>
-                      </select>
-                    </div>
-                  ` : ''}
                 </div>
-
-                <!-- Subtask Checklist (if active task has subtasks) -->
-                ${currentFocusTask && currentFocusTask.subjectId === currentSubject.id && currentFocusTask.subtasks && currentFocusTask.subtasks.length > 0 ? `
-                  <div class="ws-subtask-box">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-                      <span style="font-size:0.72rem; font-family:var(--font-mono); color:var(--accent-primary); text-transform:uppercase;">
-                        Subtasks (${currentFocusTask.subtasks.filter(s => s.completed).length}/${currentFocusTask.subtasks.length})
-                      </span>
-                    </div>
-                    <div style="display:flex; flex-direction:column; gap:4px; max-height:100px; overflow-y:auto;">
-                      ${currentFocusTask.subtasks.map(st => `
-                        <label style="display:flex; align-items:center; gap:6px; font-size:0.78rem; cursor:pointer;">
-                          <input type="checkbox" ${st.completed ? 'checked' : ''} data-action="ws-toggle-subtask" data-st-id="${st.id}">
-                          <span style="${st.completed ? 'text-decoration:line-through; opacity:0.6;' : ''}">${st.text}</span>
-                        </label>
-                      `).join('')}
-                    </div>
-                  </div>
-                ` : ''}
 
                 <!-- Motivational quote as a single small line -->
                 ${showMotivation && currentQuote ? `
@@ -610,79 +547,8 @@ export function renderSubjects(container) {
               </div>
             </section>
 
-            <!-- ── Tasks grouped with the timer ────────────────────────────── -->
-            <section class="ws-panel ws-tasks-panel ws-tab-panel" id="ws-panel-tasks" aria-label="Tasks to Study">
-              <div class="ws-panel-header ws-tasks-compact-header">
-                <div class="ws-tasks-header-left">
-                  <div class="ws-panel-label" style="margin:0;">
-                    TASKS TO STUDY <span class="ws-tasks-count">${pendingTasks.length}/${subjectTasks.length}</span>
-                  </div>
-                </div>
-                <div class="ws-tasks-header-right">
-                  <label class="ws-hide-done-label">
-                    <input type="checkbox" id="ws-toggle-hide-done" ${hideSubjectCompleted ? 'checked' : ''} />
-                    <span>Hide done</span>
-                  </label>
-                  <button class="btn btn-primary btn-sm" id="btn-add-subject-task" style="padding:2px 8px; font-size:0.75rem;">+ Add Task</button>
-                </div>
-              </div>
-
-              ${subjectTasks.length === 0 ? `
-                <div class="ws-empty-inline">
-                  <span>No tasks yet · </span>
-                  <button class="btn-link" id="btn-add-subject-task-empty">+ Add Task</button>
-                </div>
-              ` : (hideSubjectCompleted ? sortedTasks.filter(t => t.status !== 'completed') : sortedTasks).length === 0 ? `
-                <div class="ws-empty-inline">
-                  <span>All study tasks completed! · </span>
-                  <button class="btn-link" id="btn-add-subject-task-empty">+ Add Task</button>
-                </div>
-              ` : `
-                <div class="ws-task-list ws-scroll-task-list">
-                  ${(hideSubjectCompleted ? sortedTasks.filter(t => t.status !== 'completed') : sortedTasks).map(t => {
-                    const isDone = t.status === 'completed';
-                    const dlStatus = db.getTaskDeadlineStatus(t);
-                    const isOverdue = dlStatus === 'overdue' && !isDone;
-                    return `
-                      <div class="ws-task-item ${isOverdue ? 'ws-task-overdue' : ''} ${isDone ? 'ws-task-completed' : ''}" data-task-id="${t.id}">
-                        <div class="ws-task-checkbox ${isDone ? 'checked' : ''}" data-action="toggle-task" data-task-id="${t.id}" title="${isDone ? 'Mark uncompleted' : 'Mark completed'}">
-                          ✓
-                        </div>
-                        <div class="ws-task-body">
-                          <div class="ws-task-title ${isDone ? 'done' : ''}">${t.title}</div>
-                          <div class="ws-task-meta-row">
-                            ${isOverdue ? `<span class="badge badge-rose" style="font-size:0.6rem; padding:1px 4px;">OVERDUE</span>` : ''}
-                            <span class="badge ${t.priority === 'urgent' ? 'badge-rose' : t.priority === 'high' ? 'badge-amber' : 'badge-cyan'}" style="font-size:0.6rem; padding:1px 4px;">
-                              ${(t.priority || 'medium').toUpperCase()}
-                            </span>
-                            ${taskScheduledDate(t) ? `<span class="ws-task-due">Scheduled: ${taskScheduledDate(t)}</span>` : ''}
-                            ${t.deadline ? `
-                              <span class="ws-task-due">
-                                Due: ${new Date(t.deadline).toLocaleDateString([], {month:'short', day:'numeric'})}
-                              </span>
-                            ` : ''}
-                          </div>
-                        </div>
-                        <div class="ws-task-actions">
-                          <button class="btn btn-secondary btn-sm" style="padding:2px 6px; font-size:0.68rem;" data-action="focus-task" data-task-id="${t.id}" title="Study">
-                            ▶
-                          </button>
-                          <button class="btn btn-ghost btn-sm" style="padding:2px 5px; font-size:0.68rem;" data-action="edit-task" data-task-id="${t.id}" title="Edit">
-                            ✏
-                          </button>
-                          <button class="btn btn-ghost btn-sm" style="padding:2px 5px; font-size:0.68rem; color:var(--text-muted);" data-action="delete-task" data-task-id="${t.id}" title="Delete">
-                            ✕
-                          </button>
-                        </div>
-                      </div>
-                    `;
-                  }).join('')}
-                </div>
-              `}
-            </section>
-
             <section class="ws-panel ws-tab-panel" id="ws-panel-outline" aria-label="Topic Outline">
-              <div class="ws-notes-toolbar"><button class="btn btn-ghost btn-sm" data-format="bold"><b>B</b></button><button class="btn btn-ghost btn-sm" data-format="italic"><i>I</i></button><button class="btn btn-ghost btn-sm" data-format="underline"><u>U</u></button><button class="btn btn-ghost btn-sm" data-format="insertUnorderedList">• List</button><button class="btn btn-ghost btn-sm" data-format="formatBlock" data-value="h2">Heading</button><button class="btn btn-secondary btn-sm" id="ws-import-outline">Paste Outline</button><span id="ws-notes-status">Saved</span></div>
+              <div class="ws-notes-toolbar"><button class="btn btn-ghost btn-sm" data-format="bold"><b>B</b></button><button class="btn btn-ghost btn-sm" data-format="italic"><i>I</i></button><button class="btn btn-ghost btn-sm" data-format="underline"><u>U</u></button><button class="btn btn-ghost btn-sm" data-format="insertUnorderedList">• List</button><button class="btn btn-ghost btn-sm" data-format="formatBlock" data-value="h2">Heading</button><button class="btn btn-ghost btn-sm" id="ws-checklist-toggle" aria-pressed="false">☐ To-do list</button><button class="btn btn-secondary btn-sm" id="ws-import-outline">Paste Outline</button><span id="ws-notes-status">Saved</span></div>
               <div id="ws-notes-editor" class="ws-notes-editor" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="Write or paste study notes here…">${subjectTopics.find(t=>t.kind==='document')?.content||''}</div>
               <div class="ws-notes-actions"><button class="btn btn-ghost btn-sm" id="ws-add-topic">+ Add Topic</button></div>
             </section>
@@ -748,7 +614,7 @@ export function renderSubjects(container) {
     const picker = container.querySelector('#ws-resource-picker');
     const resourceContent = container.querySelector('#ws-resource-content');
     const changeResource = container.querySelector('#ws-change-resource');
-    const sourceControls = '#ws-subject-dropdown, #ws-change-resource, #ws-choose-image, #ws-image-input, #ws-choose-pdf, #ws-choose-link, #ws-link-form, #ws-resource-pdf-input, #ws-pdf-file-input, #ws-pdf-file-input-empty, #ws-pdf-close-btn, #ws-web-back, #ws-web-previous, #ws-web-next, #ws-web-url, #ws-web-load, #ws-playlist-prev, #ws-playlist-next, #btn-add-resource, #btn-add-resource-empty, [data-edit-resource], [data-delete-resource], [data-open-resource], .ws-resource-card, #ws-focus-task-picker, [data-action="focus-task"]';
+    const sourceControls = '#ws-subject-dropdown, #ws-change-resource, #ws-choose-image, #ws-image-input, #ws-choose-pdf, #ws-choose-link, #ws-link-form, #ws-resource-pdf-input, #ws-pdf-file-input, #ws-pdf-file-input-empty, #ws-pdf-close-btn, #ws-web-back, #ws-web-previous, #ws-web-next, #ws-web-url, #ws-web-load, #ws-playlist-prev, #ws-playlist-next, #btn-add-resource, #btn-add-resource-empty, [data-edit-resource], [data-delete-resource], [data-open-resource], .ws-resource-card';
     const workspaceRoot = container.querySelector('.ws-container');
     const preventSourceSwitch = event => {
       if (!floatingTimer.active || !event.target.closest(sourceControls)) return;
@@ -984,11 +850,6 @@ export function renderSubjects(container) {
       });
     });
 
-    // Add Task
-    const openAddTask = () => showCreateTaskModal(render, currentSubject.id);
-    container.querySelector('#btn-add-subject-task')?.addEventListener('click', openAddTask);
-    container.querySelector('#btn-add-subject-task-empty')?.addEventListener('click', openAddTask);
-
     const editor=container.querySelector('#ws-notes-editor');let saveTimer,notesDirty=false;
     const flushNotes=()=>{if(!notesDirty||!editor)return;clearTimeout(saveTimer);const existing=db.getTopics(currentSubject.id).find(t=>t.kind==='document');const record={subjectId:currentSubject.id,kind:'document',name:'Study notes',content:editor.innerHTML,depth:0};if(existing)db.updateTopic(existing.id,record);else db.addTopic(record);notesDirty=false};
     const pageWindow=container.ownerDocument.defaultView;pageWindow.addEventListener('pagehide',flushNotes,{once:true});
@@ -997,6 +858,25 @@ export function renderSubjects(container) {
     editor?.addEventListener('input',()=>{notesDirty=true;container.querySelector('#ws-notes-status').textContent='Saving…';clearTimeout(saveTimer);saveTimer=setTimeout(persistNotes,350)});
     editor?.addEventListener('blur',persistNotes);
     container.querySelectorAll('[data-format]').forEach(button=>button.addEventListener('click',()=>{editor?.focus();document.execCommand(button.dataset.format,false,button.dataset.value||null)}));
+    const checklistButton=container.querySelector('#ws-checklist-toggle');
+    const setChecklistMode=enabled=>{
+      if(!editor||!checklistButton)return;
+      checklistButton.setAttribute('aria-pressed',String(enabled));
+      checklistButton.classList.toggle('active',enabled);
+      checklistButton.textContent=enabled?'☑ To-do list: On':'☐ To-do list: Off';
+      editor.classList.toggle('ws-checklist-mode',enabled);
+      editor.querySelectorAll('li').forEach(li=>{
+        li.classList.toggle('ws-check-item',enabled);
+        let marker=li.querySelector(':scope > [data-note-check]');
+        if(enabled&&!marker){marker=document.createElement('span');marker.className='ws-note-check';marker.dataset.noteCheck='';marker.contentEditable='false';marker.setAttribute('role','checkbox');marker.setAttribute('aria-checked',String(li.classList.contains('is-checked')));marker.tabIndex=0;li.prepend(marker)}
+        if(!enabled&&marker)marker.remove();
+      });
+      editor.dispatchEvent(new Event('input',{bubbles:true}));
+    };
+    if(editor&&checklistButton){const hasChecklist=!!editor.querySelector('li.ws-check-item');setChecklistMode(hasChecklist)}
+    checklistButton?.addEventListener('click',()=>{editor?.focus();setChecklistMode(checklistButton.getAttribute('aria-pressed')!=='true')});
+    editor?.addEventListener('click',event=>{const marker=event.target.closest('[data-note-check]');if(!marker||!editor.contains(marker))return;event.preventDefault();const item=marker.parentElement;item.classList.toggle('is-checked');marker.setAttribute('aria-checked',String(item.classList.contains('is-checked')));editor.dispatchEvent(new Event('input',{bubbles:true}))});
+    editor?.addEventListener('keydown',event=>{const marker=event.target.closest('[data-note-check]');if(marker&&(event.key===' '||event.key==='Enter')){event.preventDefault();marker.click()}});
     container.querySelector('#ws-add-topic')?.addEventListener('click',()=>{editor?.focus();document.execCommand('insertHTML',false,'<h2>New topic</h2><ul><li>Subtopic</li></ul>')});
     container.querySelector('#ws-import-outline')?.addEventListener('click',()=>{
       const dialog=document.createElement('dialog');dialog.className='modal ws-import-dialog';dialog.innerHTML='<form method="dialog"><h3>Import study outline</h3><textarea rows="9" placeholder="Paste numbered headings, bullets, or notes"></textarea><div class="ws-import-preview" hidden></div><div class="modal-footer"><button type="button" data-clear>Clear</button><button value="cancel">Cancel</button><button type="button" data-preview>Preview</button><button type="button" data-add-entry hidden>+ Add entry</button><button type="button" data-import hidden>Append to notes</button></div></form>';document.body.append(dialog);dialog.showModal();
@@ -1008,78 +888,7 @@ export function renderSubjects(container) {
       dialog.querySelector('[data-add-entry]').onclick=()=>{parsed.push({text:'New entry',kind:'heading',depth:0,numbering:'',children:[]});drawPreview()};
       preview.addEventListener('input',e=>{const el=e.target.closest('[data-edit-entry]');if(el){const node=atPath(el.dataset.editEntry);if(node){const value=el.value;const match=value.match(/^([\w.]+)\.?\s+(.*)$/);if(match){node.numbering=match[1];node.text=match[2]}else{node.numbering='';node.text=value}}}});
       preview.addEventListener('click',e=>{const remove=e.target.closest('[data-remove-entry]');if(remove){const path=remove.dataset.removeEntry.split('.').map(Number),i=path.pop(),arr=path.reduce((nodes,n)=>nodes[n].children,parsed);arr.splice(i,1);drawPreview();return}const button=e.target.closest('[data-indent],[data-move]');if(!button)return;const path=button.dataset.indent||button.dataset.move,parts=path.split('.').map(Number),i=parts.pop(),siblings=parts.reduce((nodes,n)=>nodes[n].children,parsed),item=siblings[i],dir=Number(button.dataset.dir);if(button.hasAttribute('data-move')){const j=i+dir;if(j>=0&&j<siblings.length)[siblings[i],siblings[j]]=[siblings[j],siblings[i]]}else if(dir===1&&i>0){siblings.splice(i,1);siblings[i-1].children.push(item)}else if(dir===-1&&parts.length){siblings.splice(i,1);const parentIndex=parts.pop(),parentSiblings=parts.reduce((nodes,n)=>nodes[n].children,parsed);parentSiblings.splice(parentIndex+1,0,item)}drawPreview()});
-      dialog.querySelector('[data-import]').onclick=()=>{const html=renderOutlineHtml(parsed);editor.focus();document.execCommand('insertHTML',false,html);editor.dispatchEvent(new Event('input',{bubbles:true}));dialog.close()};dialog.addEventListener('close',()=>dialog.remove(),{once:true});
-    });
-
-    // Toggle Hide Done Tasks
-    container.querySelector('#ws-toggle-hide-done')?.addEventListener('change', (e) => {
-      hideSubjectCompleted = e.target.checked;
-      render();
-    });
-
-    // Clear Done Tasks for this subject
-    container.querySelector('#btn-clear-subject-done')?.addEventListener('click', () => {
-      if (confirm(`Remove ${completedTasks.length} completed task(s) from ${currentSubject.code || currentSubject.name}?`)) {
-        completedTasks.forEach(t => db.deleteTask(t.id));
-        window.showToast?.(`Cleared ${completedTasks.length} completed task(s).`);
-        render();
-      }
-    });
-
-    // Task Checkbox Toggle
-    container.querySelectorAll('[data-action="toggle-task"]').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        const tId = e.currentTarget.getAttribute('data-task-id');
-        const task = db.getTaskById(tId);
-        if (task) {
-          const next = task.status === 'completed' ? 'not_started' : 'completed';
-          db.updateTask(tId, { status: next, completedAt: next === 'completed' ? new Date().toISOString() : null });
-          if (next === 'completed') {
-            window.showToast?.('Task completed!' + (hideSubjectCompleted ? ' Removed from view.' : ''));
-          }
-          render();
-        }
-      });
-    });
-
-    // Edit Task
-    container.querySelectorAll('[data-action="edit-task"]').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        const tId = e.currentTarget.getAttribute('data-task-id');
-        const task = db.getTaskById(tId);
-        if (task) {
-          showEditTaskModal(task, render);
-        }
-      });
-    });
-
-    // Delete Task / Remove from list
-    container.querySelectorAll('[data-action="delete-task"]').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        const tId = e.currentTarget.getAttribute('data-task-id');
-        const task = db.getTaskById(tId);
-        if (task) {
-          if (task.status === 'completed' || confirm(`Remove task "${task.title}"?`)) {
-            db.deleteTask(tId);
-            window.showToast?.('Task removed from list.');
-            render();
-          }
-        }
-      });
-    });
-
-    // Task "▶ Study" Button — attach task to focus cockpit
-    container.querySelectorAll('[data-action="focus-task"]').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        const tId = e.currentTarget.getAttribute('data-task-id');
-        const task = db.getTaskById(tId);
-        if (task) {
-          timer.setContext(currentSubject.id, null, task.id);
-          updateFocusDisplay();
-          // Scroll to focus cockpit
-          container.querySelector('#ws-focus-cockpit')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
-      });
+      dialog.querySelector('[data-import]').onclick=()=>{const html=renderOutlineHtml(parsed);editor.focus();document.execCommand('insertHTML',false,html);if(checklistButton?.getAttribute('aria-pressed')==='true')editor.querySelectorAll('li:not(.ws-check-item)').forEach(li=>{li.classList.add('ws-check-item');const marker=document.createElement('span');marker.className='ws-note-check';marker.dataset.noteCheck='';marker.contentEditable='false';marker.setAttribute('role','checkbox');marker.setAttribute('aria-checked','false');marker.tabIndex=0;li.prepend(marker)});editor.dispatchEvent(new Event('input',{bubbles:true}));dialog.close()};dialog.addEventListener('close',()=>dialog.remove(),{once:true});
     });
 
     function updateFocusDisplay() {
@@ -1127,37 +936,6 @@ export function renderSubjects(container) {
       timer.reset();
       durationPicker.sync();
       updateFocusDisplay();
-    });
-
-    // Task Picker (filtered to this subject)
-    container.querySelector('#ws-focus-task-picker')?.addEventListener('change', (e) => {
-      const taskId = e.target.value;
-      if (taskId) {
-        const t = db.getTaskById(taskId);
-        if (t) {
-          timer.setContext(currentSubject.id, null, t.id);
-          render(); // re-render to show subtask checklist if needed
-        }
-      } else {
-        timer.setContext(currentSubject.id, null, null);
-        render();
-      }
-    });
-
-    // Subtask Toggle
-    container.querySelectorAll('[data-action="ws-toggle-subtask"]').forEach(box => {
-      box.addEventListener('change', (e) => {
-        const stId = e.target.getAttribute('data-st-id');
-        const task = timer.selectedTaskId ? db.getTaskById(timer.selectedTaskId) : null;
-        if (task && task.subtasks) {
-          const st = task.subtasks.find(s => s.id === stId);
-          if (st) {
-            st.completed = e.target.checked;
-            db.updateTask(task.id, { subtasks: task.subtasks });
-            render();
-          }
-        }
-      });
     });
 
     // Start / Pause

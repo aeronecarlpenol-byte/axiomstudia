@@ -2108,10 +2108,8 @@ body.ws-reader-active .ws-container {
   .ws-sidebar[data-active-tab="study"] #ws-panel-outline,
   .ws-sidebar[data-active-tab="study"] #ws-panel-resources,
   .ws-sidebar[data-active-tab="outline"] #ws-panel-timer,
-  .ws-sidebar[data-active-tab="outline"] #ws-panel-tasks,
   .ws-sidebar[data-active-tab="outline"] #ws-panel-resources,
   .ws-sidebar[data-active-tab="resources"] #ws-panel-timer,
-  .ws-sidebar[data-active-tab="resources"] #ws-panel-tasks,
   .ws-sidebar[data-active-tab="resources"] #ws-panel-outline { display:none !important; }
 }
 @media (min-width: 901px) {
@@ -2125,10 +2123,8 @@ body.ws-reader-active .ws-container {
   .ws-sidebar[data-active-tab="study"] #ws-panel-outline,
   .ws-sidebar[data-active-tab="study"] #ws-panel-resources,
   .ws-sidebar[data-active-tab="outline"] #ws-panel-timer,
-  .ws-sidebar[data-active-tab="outline"] #ws-panel-tasks,
   .ws-sidebar[data-active-tab="outline"] #ws-panel-resources,
   .ws-sidebar[data-active-tab="resources"] #ws-panel-timer,
-  .ws-sidebar[data-active-tab="resources"] #ws-panel-tasks,
   .ws-sidebar[data-active-tab="resources"] #ws-panel-outline { display:none !important; }
 }
 
@@ -2365,6 +2361,12 @@ body.ws-reader-active .ws-container { min-height: 0; flex: 1; }
 .ws-notes-editor h1,.ws-notes-editor h2,.ws-notes-editor h3 { margin:1.1em 0 .4em;color:var(--text-primary);line-height:1.35; }
 .ws-notes-editor ul,.ws-notes-editor ol { padding-left:1.8em;margin:.4em 0; }
 .ws-notes-editor li { padding-left:.2em;margin:.2em 0; }
+.ws-notes-toolbar #ws-checklist-toggle[aria-pressed="true"] { border:1px solid #bd9bf0;color:#e4d2ff;background:rgba(105,75,145,.28); }
+.ws-notes-editor li.ws-check-item { list-style:none;position:relative;padding-left:1.9em; }
+.ws-notes-editor .ws-note-check { position:absolute;left:0;top:.35em;width:1.05em;height:1.05em;border:1.5px solid #b99ae8;border-radius:2px;cursor:pointer;vertical-align:middle; }
+.ws-notes-editor li.is-checked > .ws-note-check { background:#b99ae8; }
+.ws-notes-editor li.is-checked > .ws-note-check::after { content:"";position:absolute;left:.28em;top:.06em;width:.28em;height:.55em;border:solid #16131c;border-width:0 2px 2px 0;transform:rotate(45deg); }
+.ws-notes-editor li.is-checked { color:var(--text-muted);text-decoration:line-through;text-decoration-color:rgba(185,154,232,.7); }
 .ws-notes-actions { padding:4px 12px 10px; }
 .ws-import-dialog { width:min(780px,calc(100vw - 24px));max-width:none; }
 .ws-import-dialog textarea { width:100%;min-height:180px;resize:vertical; }
