@@ -4,6 +4,7 @@ import { folderOptions, showFolderModal } from './resourceFolders.js';
 import { db } from '../db.js';
 import { parseYouTubeResource } from '../youtube.js';
 import { savePdfToStorage } from '../pdfStorage.js';
+import { resolveResourceName } from '../resourceMetadata.js';
 
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const uncategorized = '__uncategorized__';
@@ -195,8 +196,8 @@ function showAddResourceModal(onComplete, selectedSubjectId = '') {
         <form id="resource-form">${!subjects.length ? '<p>Add a subject in Grades before adding resources.</p>' : ''}
           <div class="form-group"><label class="form-label">Resource Type</label><select name="type" id="res-type-select"><option value="link">External Link</option><option value="youtube">YouTube Video</option><option value="playlist">YouTube Playlist</option><option value="pdf">PDF File / Link</option><option value="module">Module</option><option value="notes">Notes</option><option value="drive">Google Drive</option><option value="video">Other Video</option><option value="reviewer">Reviewer</option><option value="textbook">Textbook</option><option value="reference">Reference</option><option value="other">Other Material</option></select></div>
           <div class="form-group">
-            <label class="form-label">Resource Title *</label>
-            <input type="text" name="title" id="res-title-input" required />
+            <label class="form-label">Resource Title (optional)</label>
+            <input type="text" name="title" id="res-title-input" placeholder="Uses the file or page title if left blank" />
           </div>
 
           <div class="form-group">
@@ -285,20 +286,13 @@ function showAddResourceModal(onComplete, selectedSubjectId = '') {
   pdfInput.addEventListener('change', updateType);
   updateType();
 
-  // Auto identify domain & attempt default title
+  // Auto identify domain; title is resolved from the actual resource on save.
   urlInput.addEventListener('input', () => {
     if (parseYouTubeResource(urlInput.value)) typeSelect.value = parseYouTubeResource(urlInput.value).playlistId ? 'playlist' : 'youtube';
     updateType();
     try {
       const parsed = new URL(urlInput.value);
       domainHint.textContent = `Detected domain: ${parsed.hostname}`;
-      if (!titleInput.value) {
-        if (parsed.hostname.includes('youtube')) titleInput.value = 'YouTube Lecture';
-        else if (parsed.hostname.includes('drive.google')) titleInput.value = 'Google Drive Document';
-        else if (parsed.hostname.includes('classroom')) titleInput.value = 'Google Classroom Submission';
-        else if (parsed.hostname.includes('falstad')) titleInput.value = 'Falstad Circuit Simulator';
-        else if (parsed.hostname.includes('desmos')) titleInput.value = 'Desmos Graphing Tool';
-      }
     } catch (e) {
       domainHint.textContent = '';
     }
@@ -315,9 +309,9 @@ function showAddResourceModal(onComplete, selectedSubjectId = '') {
     event.preventDefault();
     if (!form.reportValidity() || dialog.querySelector('#save-res-btn').disabled) return;
     const formData = new FormData(form);
-    const title = formData.get('title').trim();
+    const customTitle = formData.get('title').trim();
     const url = formData.get('url').trim();
-    if (!title || !db.getSubjectById(formData.get('subjectId'))) return;
+    if (!db.getSubjectById(formData.get('subjectId'))) return;
     const type = formData.get('type') || 'link';
     const parsed = parseYouTubeResource(url);
     const videoId = parsed?.videoId;
@@ -337,6 +331,7 @@ function showAddResourceModal(onComplete, selectedSubjectId = '') {
     const saveButton = dialog.querySelector('#save-res-btn');
     saveButton.disabled = true;
     const file = type === 'pdf' ? pdfInput.files[0] : null;
+    const title = await resolveResourceName({ customName: customTitle, file, url });
     const resourceData = {
       title,
       url,

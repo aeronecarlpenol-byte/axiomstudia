@@ -24,6 +24,7 @@ import { JustStartEngine } from '../just-start.js';
 import { parseTopicOutline } from '../topicOutline.js';
 import { savePdfToStorage, getPdfFromStorage, deletePdfFromStorage } from '../pdfStorage.js';
 import { parseYouTubeUrl, parseYouTubeResource, mountYouTubeViewer } from '../youtube.js';
+import { resolveResourceName } from '../resourceMetadata.js';
 
 // ── PDF Viewer Module-Level State ──────────────────────────────────────────
 let pdfViewerState = {
@@ -2132,17 +2133,7 @@ async function prepareStudyLink(subjectId, value, name = '') {
   if (!url) throw new Error('Enter a valid HTTP or HTTPS link.');
   const domain = new URL(url).hostname.replace(/^www\./, '');
   const type = parsed?.playlistId ? 'youtube_playlist' : parsed?.videoId ? 'youtube_video' : 'website';
-  let title = name.trim();
-  if (!title && parsed?.videoId && !parsed.playlistId) {
-    try {
-      const metadata = new URL('https://www.youtube.com/oembed');
-      metadata.searchParams.set('url', parsed.url);
-      const response = await fetch(metadata, { signal: AbortSignal.timeout(1500) });
-      if (response.ok) title = (await response.json()).title?.trim() || '';
-    } catch { /* A link can still be saved when metadata is unavailable. */ }
-  }
-  if (!title) title = parsed?.playlistId ? 'YouTube Playlist · ' + parsed.playlistId :
-    parsed?.videoId ? 'YouTube Video · ' + parsed.videoId : domain;
+  const title = await resolveResourceName({ customName: name, url });
   return { ...parsed, title, type, url: safeResourceUrl(original) ? original : url, domain, subjectId, dateAdded: new Date().toISOString() };
 }
 
