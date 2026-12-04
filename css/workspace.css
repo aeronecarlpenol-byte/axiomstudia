@@ -2355,6 +2355,9 @@ body.ws-reader-active .ws-container { min-height: 0; flex: 1; }
   #ws-pdf-focus-panel #ws-focus-timer-text { font-size: 34px !important; }
 }
 .ws-notes-toolbar { display:flex;align-items:center;gap:4px;flex-wrap:wrap;padding:8px 12px;border-bottom:1px solid var(--border-subtle); }
+.ws-mobile-tab { border:1px solid rgba(185,154,232,.85) !important; border-radius:0 !important; background:rgba(18,18,26,.96) !important; color:var(--text-primary) !important; box-shadow:inset 0 0 0 1px rgba(185,154,232,.12); }
+.ws-mobile-tab:hover { border-color:#d0b7f5 !important; background:rgba(185,154,232,.12) !important; }
+.ws-mobile-tab.active { border:2px solid #bd9bf0 !important; background:rgba(105,75,145,.3) !important; box-shadow:0 0 0 2px rgba(189,155,240,.18),0 0 12px rgba(189,155,240,.25); }
 .ws-notes-toolbar #ws-import-outline { margin-left:auto; }
 .ws-notes-toolbar span { color:var(--text-muted);font-size:.72rem; }
 .ws-notes-editor { min-height:260px;max-height:55vh;overflow:auto;padding:20px 24px;color:var(--text-primary);background:rgba(7,12,25,.32);font:400 1rem/1.75 var(--font-sans);outline:none;white-space:pre-wrap;overflow-wrap:anywhere; }
