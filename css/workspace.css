@@ -2196,6 +2196,12 @@ body.ws-reader-active .ws-container { min-height: 0; flex: 1; }
 .resource-navigation { gap: 6px; flex-wrap: wrap; flex-shrink: 0; }
 .resource-active-title { flex: 1; min-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .video-navigation-toggle { margin-left: auto; }
+.ws-viewer-controls { position: relative; flex-shrink: 0; }
+.ws-viewer-controls > summary { display: flex; align-items: center; gap: 6px; list-style: none; cursor: pointer; }
+.ws-viewer-controls > summary::-webkit-details-marker { display: none; }
+.ws-viewer-controls-menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 45; display: grid; gap: 6px; min-width: 190px; padding: 8px; background: var(--bg-card); border: 1px solid var(--border-card); border-radius: var(--radius-md); box-shadow: var(--shadow-md); }
+.ws-viewer-controls:not([open]) > .ws-viewer-controls-menu { display: none; }
+.ws-viewer-controls-menu button { width: 100%; justify-content: flex-start; text-align: left; white-space: nowrap; }
 .viewer-resource-list {
   position: absolute;
   top: 52px;
@@ -2233,13 +2239,13 @@ body.ws-reader-active .ws-container { min-height: 0; flex: 1; }
 .resource-fullscreen .ws-web-toolbar { flex-shrink: 0; padding: 4px 8px; gap: 6px; }
 @media (max-width: 640px) {
   .resource-active-title { order: 2; flex-basis: 100%; }
+  .video-navigation-toggle { order: 3; margin-left: 0; }
+  .ws-viewer-controls { order: 3; margin-left: auto; }
   .resource-fullscreen .ws-video-frame { width: 100%; }
 }
 
 .content-area > .ws-container:has(.resource-fullscreen) { animation: none !important; }
 .resource-fullscreen .resource-navigation { position: relative; z-index: 40; }
-.ws-pdf-viewer-panel.video-navigation-hidden .resource-navigation > :not([data-video-nav-toggle]),
-.ws-pdf-viewer-panel.video-navigation-hidden > .viewer-resource-list,
 .ws-pdf-viewer-panel.video-navigation-hidden .ws-youtube-playlist,
 .ws-youtube-playlist[hidden] { display: none !important; }
 

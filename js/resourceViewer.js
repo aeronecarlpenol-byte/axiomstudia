@@ -2,6 +2,7 @@
 export function mountResourceNavigation(panel, options) {
   const listeners = [];
   const listen = (element, type, handler, config) => {
+    if (!element) return;
     element.addEventListener(type, handler, config);
     listeners.push(() => element.removeEventListener(type, handler, config));
   };
@@ -19,10 +20,12 @@ export function mountResourceNavigation(panel, options) {
     }, 3000);
   };
   const closeList = () => {
+    if (!list) return;
     list.hidden = true;
-    resourcesButton.setAttribute('aria-expanded', 'false');
+    resourcesButton?.setAttribute('aria-expanded', 'false');
   };
   const toggleList = () => {
+    if (!list || !resourcesButton) return;
     list.hidden = !list.hidden;
     resourcesButton.setAttribute('aria-expanded', String(!list.hidden));
     if (!list.hidden) list.querySelector('[aria-current="true"], button')?.focus();
@@ -32,8 +35,8 @@ export function mountResourceNavigation(panel, options) {
     closeList();
     options.open(resource);
   };
-  previous.disabled = options.locked() || index <= 0;
-  next.disabled = options.locked() || index < 0 || index >= options.resources.length - 1;
+  if (previous) previous.disabled = options.locked() || index <= 0;
+  if (next) next.disabled = options.locked() || index < 0 || index >= options.resources.length - 1;
   listen(previous, 'click', () => open(options.resources[index - 1]));
   listen(next, 'click', () => open(options.resources[index + 1]));
   listen(resourcesButton, 'click', toggleList);
@@ -47,8 +50,8 @@ export function mountResourceNavigation(panel, options) {
     showControls();
   });
   const updateLock = () => {
-    previous.disabled = options.locked() || index <= 0;
-    next.disabled = options.locked() || index < 0 || index >= options.resources.length - 1;
+    if (previous) previous.disabled = options.locked() || index <= 0;
+    if (next) next.disabled = options.locked() || index < 0 || index >= options.resources.length - 1;
     for (const button of list.querySelectorAll('button')) button.disabled = options.locked();
   };
   listen(window, 'axiom-floating-timer-change', updateLock);
@@ -115,9 +118,14 @@ export function mountResourceNavigation(panel, options) {
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
-      const more = panel.querySelector('.resource-more');
-      if (!list.hidden) { closeList(); resourcesButton.focus(); }
-      else if (more?.open) more.open = false;
+      const controls = panel.querySelector('.ws-viewer-controls');
+      const controlsSummary = controls?.querySelector('summary');
+      if (!list.hidden) {
+        closeList();
+        if (controls) { controls.open = true; controlsSummary?.focus(); }
+        else resourcesButton?.focus();
+      }
+      else if (controls?.open) { controls.open = false; controlsSummary?.focus(); }
       else if (options.fullscreen()) options.setFullscreen(false);
       return;
     }

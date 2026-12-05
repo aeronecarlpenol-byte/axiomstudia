@@ -89,7 +89,8 @@ export function renderSubjects(container) {
   let floatingChangeHandler = null;
   let durationPicker = null;
   let viewerFullscreen = false;
-  let videoNavigationHidden = false;
+  let videoNavigationHidden = true;
+  let activeWorkspaceTab = 'study';
   let disposeNavigation = null;
   const imageStates = new Map();
   let pdfTimerVisible = false;
@@ -311,15 +312,24 @@ export function renderSubjects(container) {
 
           <!-- ── Left Column (~68% width, full height): PDF Reader ─────────── -->
           <section class="ws-reader-pane" aria-label="Study Viewer">
-            <div class="ws-panel ws-pdf-viewer-panel ${activeVideo && videoNavigationHidden ? 'video-navigation-hidden' : ''}" aria-label="Study Viewer" id="ws-pdf-viewer-section" tabindex="-1">
+            <div class="ws-panel ws-pdf-viewer-panel ${activePlaylistId && videoNavigationHidden ? 'video-navigation-hidden' : ''}" aria-label="Study Viewer" id="ws-pdf-viewer-section" tabindex="-1">
               <div class="ws-resource-header resource-navigation">
-                <button type="button" class="btn btn-secondary btn-sm" data-viewer-resources aria-expanded="false" aria-controls="viewer-resource-list">Resources</button>
-                <button type="button" class="btn btn-ghost btn-sm" data-viewer-prev aria-label="Previous resource" title="Previous resource (←)">←</button>
-                <button type="button" class="btn btn-ghost btn-sm" data-viewer-next aria-label="Next resource" title="Next resource (→)">→</button>
                 <span class="resource-active-title">${escapeHtml(activeResource?.title || 'Study Viewer')}</span>
-                <button type="button" class="btn btn-secondary btn-sm" id="ws-change-resource" aria-controls="ws-resource-picker" aria-expanded="${!activeVideo && !activeWeb && !activeImage && !pdfIsOpen}">Add Resource</button>
-                <button type="button" class="btn btn-secondary btn-sm" data-viewer-fullscreen>${viewerFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}</button>
-                ${activeVideo ? `<button type="button" class="btn btn-secondary btn-sm video-navigation-toggle" data-video-nav-toggle aria-expanded="${!videoNavigationHidden}" title="${videoNavigationHidden ? 'Show' : 'Hide'} video navigation">${videoNavigationHidden ? 'Show Navigation' : 'Hide Navigation'}</button>` : ''}
+                ${activePlaylistId ? `<button type="button" class="btn btn-secondary btn-sm video-navigation-toggle" data-video-nav-toggle aria-expanded="${!videoNavigationHidden}" aria-controls="ws-youtube-playlist" title="${videoNavigationHidden ? 'Show playlist navigation' : 'Hide playlist navigation'}" aria-label="${videoNavigationHidden ? 'Show playlist navigation' : 'Hide playlist navigation'}">${videoNavigationHidden ? 'Show Playlist' : 'Hide Playlist'}</button>` : ''}
+                ${activeResource || pdfIsOpen ? `
+                  <details class="ws-viewer-controls" data-viewer-controls>
+                    <summary class="btn btn-secondary btn-sm" title="Show workspace controls" aria-label="Show workspace controls" aria-expanded="false">Controls <span aria-hidden="true">▾</span></summary>
+                    <div class="ws-viewer-controls-menu" role="group" aria-label="Resource controls">
+                      ${subjectResources.length > 1 ? `
+                        <button type="button" class="btn btn-secondary btn-sm" data-viewer-resources aria-expanded="false" aria-controls="viewer-resource-list">Browse saved resources</button>
+                        <button type="button" class="btn btn-ghost btn-sm" data-viewer-prev aria-label="Previous resource" title="Previous resource (←)">← Previous</button>
+                        <button type="button" class="btn btn-ghost btn-sm" data-viewer-next aria-label="Next resource" title="Next resource (→)">Next →</button>
+                      ` : ''}
+                      <button type="button" class="btn btn-secondary btn-sm" id="ws-change-resource" aria-controls="ws-resource-picker" aria-expanded="false">Add Resource</button>
+                      <button type="button" class="btn btn-secondary btn-sm" data-viewer-fullscreen aria-label="${viewerFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}" title="${viewerFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}">${viewerFullscreen ? '⛶ Exit Fullscreen' : '⛶ Fullscreen'}</button>
+                    </div>
+                  </details>
+                ` : ''}
               </div>
               <nav id="viewer-resource-list" class="viewer-resource-list" aria-label="Saved subject resources" hidden>
                 ${subjectResources.map(resource => `<button type="button" class="btn btn-secondary btn-sm" data-viewer-resource="${escapeHtml(resource.id)}" aria-current="${resource.id === activeResourceId ? 'true' : 'false'}">${studyResourceDisplay(resource).icon} ${escapeHtml(resource.title)}</button>`).join('')}
@@ -356,7 +366,7 @@ export function renderSubjects(container) {
 
               ${activeImage ? `<div class="ws-web-toolbar"><button type="button" class="btn btn-ghost btn-sm" data-image-zoom="-1" aria-label="Zoom out">−</button><button type="button" class="btn btn-ghost btn-sm" data-image-fit>Fit to Screen</button><button type="button" class="btn btn-ghost btn-sm" data-image-reset>1:1</button><button type="button" class="btn btn-ghost btn-sm" data-image-zoom="1" aria-label="Zoom in">+</button></div><div class="ws-image-viewer"><img id="ws-study-image" alt="${escapeHtml(activeImage.title)}" hidden><p id="ws-image-status" role="status">Loading image…</p></div>` : activeWeb ? `<div class="ws-web-toolbar"><button class="btn btn-secondary btn-sm" id="ws-web-back">Workspace</button><button class="btn btn-secondary btn-sm" id="ws-web-previous" aria-label="Back">←</button><button class="btn btn-secondary btn-sm" id="ws-web-next" aria-label="Forward">→</button><input id="ws-web-url" type="url" aria-label="Website URL" value="${escapeHtml(activeWeb.url)}"><button class="btn btn-secondary btn-sm" id="ws-web-load">Load</button><button class="btn btn-secondary btn-sm" id="ws-web-refresh">Refresh</button><a class="btn btn-secondary btn-sm" id="ws-web-external" href="${escapeHtml(activeWeb.url)}" target="_blank" rel="noopener noreferrer">Open in New Tab</a></div><p id="ws-web-status" role="status">Loading resource…</p><iframe id="ws-web-frame" title="${escapeHtml(activeWeb.title)}" src="${escapeHtml(embeddableResourceUrl(activeWeb.url))}" referrerpolicy="no-referrer" sandbox="allow-scripts allow-forms allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-storage-access-by-user-activation" allow="identity-credentials-get" loading="eager"></iframe><p class="ws-web-help">Sites can use your browser sign-in when their embed and cookie policies allow it. If sign-in or the page is blocked here, use Open in New Tab.</p>` : activeVideo ? `
                 ${activePlaylistId ? '' : `<div class="ws-pdf-topbar"><div class="ws-pdf-filename">▶ ${escapeHtml(activeVideo.title)}</div><span class="ws-video-position">${formatVideoTime(activeVideo.lastPlaybackPosition || 0)}</span>${activeVideoId ? `<a class="ws-video-external" href="${activeYouTubeUrl}" target="_blank" rel="noopener noreferrer">Open on YouTube ↗</a>` : ''}</div>`}
-                <div class="ws-video-layout"><div class="ws-video-body"><div class="ws-video-frame" id="ws-video-frame"><div id="ws-youtube-player" class="ws-video-player"><span>Loading video…</span></div></div></div>${activePlaylistId ? '<aside class="ws-youtube-playlist" id="ws-youtube-playlist" aria-label="Playlist videos"><h3>Playlist</h3><p role="status">Loading videos…</p></aside>' : ''}<div class="ws-video-error" id="ws-video-error" role="alert" hidden><strong>Video unavailable</strong><p></p><div class="ws-video-error-actions"><button type="button" class="btn btn-secondary btn-sm" id="ws-video-retry">Try Again</button>${activeVideoId || activePlaylistId ? `<a class="btn btn-secondary btn-sm" href="${activeYouTubeUrl}" target="_blank" rel="noopener noreferrer">Open on YouTube ↗</a>` : ''}</div></div></div>
+                <div class="ws-video-layout"><div class="ws-video-body"><div class="ws-video-frame" id="ws-video-frame"><div id="ws-youtube-player" class="ws-video-player"><span>Loading video…</span></div></div></div>${activePlaylistId ? `<aside class="ws-youtube-playlist" id="ws-youtube-playlist" aria-label="Playlist videos" ${videoNavigationHidden ? 'hidden' : ''}><h3>Playlist</h3><p role="status">Loading videos…</p></aside>` : ''}<div class="ws-video-error" id="ws-video-error" role="alert" hidden><strong>Video unavailable</strong><p></p><div class="ws-video-error-actions"><button type="button" class="btn btn-secondary btn-sm" id="ws-video-retry">Try Again</button>${activeVideoId || activePlaylistId ? `<a class="btn btn-secondary btn-sm" href="${activeYouTubeUrl}" target="_blank" rel="noopener noreferrer">Open on YouTube ↗</a>` : ''}</div></div></div>
               ` : `
 
               <!-- Top Toolbar: single distraction-free compact bar -->
@@ -484,13 +494,13 @@ export function renderSubjects(container) {
           <div class="ws-divider" id="ws-divider" role="separator" aria-label="Resize sidebar" title="Drag to resize sidebar · Double-click to reset"></div>
 
           <!-- ── Right Column (~32% width, min 300px, max 380px): Sidebar ──── -->
-          <aside class="ws-sidebar" id="ws-sidebar" data-active-tab="study">
+          <aside class="ws-sidebar" id="ws-sidebar" data-active-tab="${activeWorkspaceTab}">
 
-            <!-- Mobile Tabs (visible under 900px only) -->
+            <!-- Workspace section tabs keep controls contextual on every screen. -->
             <div class="ws-mobile-tabs" id="ws-mobile-tabs">
-              <button class="ws-mobile-tab active" data-tab="study">⏱ Study Timer</button>
-              <button class="ws-mobile-tab" data-tab="outline">📚 Topic Outline</button>
-              <button class="ws-mobile-tab" data-tab="resources">📁 Resources (${subjectResources.length})</button>
+              <button class="ws-mobile-tab ${activeWorkspaceTab === 'study' ? 'active' : ''}" data-tab="study" aria-pressed="${activeWorkspaceTab === 'study'}">⏱ Study Timer</button>
+              <button class="ws-mobile-tab ${activeWorkspaceTab === 'outline' ? 'active' : ''}" data-tab="outline" aria-pressed="${activeWorkspaceTab === 'outline'}">📚 Topic Outline</button>
+              <button class="ws-mobile-tab ${activeWorkspaceTab === 'resources' ? 'active' : ''}" data-tab="resources" aria-pressed="${activeWorkspaceTab === 'resources'}">📁 Resources (${subjectResources.length})</button>
             </div>
 
             <!-- ── 1. Compact Timer Panel ───────────────────────────────────── -->
@@ -646,7 +656,7 @@ export function renderSubjects(container) {
       container.querySelector('#ws-panel-timer').classList.toggle('is-floating', floating);
       container.querySelector('#ws-floating-indicator').hidden = !floating;
       container.querySelector('#ws-subject-dropdown').disabled = floating;
-      changeResource.disabled = floating;
+      if (changeResource) changeResource.disabled = floating;
       container.querySelector('.viewer-lock').hidden = !floating;
       container.querySelectorAll('[data-viewer-resource], [data-viewer-prev], [data-viewer-next]').forEach(button => { button.disabled = floating; });
       container.querySelector('#ws-btn-float-timer').disabled = floating;
@@ -661,11 +671,11 @@ export function renderSubjects(container) {
     function showResourcePicker(show) {
       picker.hidden = !show;
       resourceContent.hidden = show;
-      changeResource.setAttribute('aria-expanded', String(show));
+      changeResource?.setAttribute('aria-expanded', String(show));
       if (show) container.querySelector('#ws-choose-pdf').focus();
-      else changeResource.focus();
+      else (container.querySelector('[data-viewer-controls] summary') || container.querySelector('#btn-add-resource'))?.focus();
     }
-    changeResource.addEventListener('click', () => showResourcePicker(true));
+    changeResource?.addEventListener('click', () => showResourcePicker(true));
     container.querySelector('#ws-resource-cancel').addEventListener('click', () => showResourcePicker(false));
     container.querySelector('#ws-choose-pdf').addEventListener('click', () => container.querySelector('#ws-resource-pdf-input').click());
     container.querySelector('#ws-resource-pdf-input').addEventListener('change', event => {
@@ -1142,12 +1152,16 @@ export function renderSubjects(container) {
       if (arrow) arrow.textContent = isCollapsed ? '▾' : '▸';
     });
 
-    // Mobile Tabs (Timer | Tasks | Resources) for screens under 900px
+    // Workspace tabs keep timer, outline, and resource controls contextual.
     container.querySelectorAll('.ws-mobile-tab').forEach(tab => {
       tab.addEventListener('click', (e) => {
         const target = e.currentTarget.getAttribute('data-tab');
-        container.querySelectorAll('.ws-mobile-tab').forEach(t => t.classList.remove('active'));
-        e.currentTarget.classList.add('active');
+        activeWorkspaceTab = target;
+        container.querySelectorAll('.ws-mobile-tab').forEach(t => {
+          const active = t.dataset.tab === target;
+          t.classList.toggle('active', active);
+          t.setAttribute('aria-pressed', String(active));
+        });
         const sidebar = container.querySelector('#ws-sidebar');
         if (sidebar) {
           sidebar.setAttribute('data-active-tab', target);
@@ -1314,11 +1328,10 @@ export function renderSubjects(container) {
       videoNavigationHidden = !videoNavigationHidden;
       pdfPanel.classList.toggle('video-navigation-hidden', videoNavigationHidden);
       if (videoPlaylistPanel) videoPlaylistPanel.hidden = videoNavigationHidden;
-      const resourceList = container.querySelector('#viewer-resource-list');
-      if (resourceList) resourceList.hidden = true;
-      container.querySelector('[data-viewer-resources]')?.setAttribute('aria-expanded', 'false');
-      videoNavigationToggle.textContent = videoNavigationHidden ? 'Show Navigation' : 'Hide Navigation';
-      videoNavigationToggle.title = `${videoNavigationHidden ? 'Show' : 'Hide'} video navigation`;
+      const label = `${videoNavigationHidden ? 'Show' : 'Hide'} playlist navigation`;
+      videoNavigationToggle.textContent = videoNavigationHidden ? 'Show Playlist' : 'Hide Playlist';
+      videoNavigationToggle.title = label;
+      videoNavigationToggle.setAttribute('aria-label', label);
       videoNavigationToggle.setAttribute('aria-expanded', String(!videoNavigationHidden));
       videoNavigationToggle.focus();
     });
@@ -1332,7 +1345,13 @@ export function renderSubjects(container) {
       const showTimer = fullscreen && pdfTimerVisible;
       pdfPanel.classList.toggle('fullscreen', fullscreen);
       pdfPanel.classList.toggle('resource-fullscreen', fullscreen);
-      pdfPanel.querySelector('[data-viewer-fullscreen]').textContent = fullscreen ? 'Exit Fullscreen' : 'Fullscreen';
+      const fullscreenButton = pdfPanel.querySelector('[data-viewer-fullscreen]');
+      if (fullscreenButton) {
+        const fullscreenLabel = fullscreen ? 'Exit fullscreen' : 'Enter fullscreen';
+        fullscreenButton.textContent = fullscreen ? '⛶ Exit Fullscreen' : '⛶ Fullscreen';
+        fullscreenButton.title = fullscreenLabel;
+        fullscreenButton.setAttribute('aria-label', fullscreenLabel);
+      }
       if (!pdfTimerButton || !pdfTimerPanel) return;
       const timerLabel = showTimer ? 'Hide timer' : 'Show timer';
       pdfTimerButton.title = timerLabel;
@@ -1364,6 +1383,27 @@ export function renderSubjects(container) {
       locked: () => floatingTimer.active,
       open: openResource,
       zoomPdf: direction => container.querySelector(direction > 0 ? '#ws-pdf-zoom-in-btn' : '#ws-pdf-zoom-out-btn')?.click()
+    });
+
+    const viewerControls = container.querySelector('[data-viewer-controls]');
+    const viewerControlsSummary = viewerControls?.querySelector('summary');
+    viewerControls?.addEventListener('toggle', () => {
+      const open = viewerControls.open;
+      const label = `${open ? 'Hide' : 'Show'} workspace controls`;
+      viewerControlsSummary?.setAttribute('aria-expanded', String(open));
+      viewerControlsSummary?.setAttribute('aria-label', label);
+      viewerControlsSummary?.setAttribute('title', label);
+      const indicator = viewerControlsSummary?.querySelector('[aria-hidden="true"]');
+      if (indicator) indicator.textContent = open ? '▴' : '▾';
+      if (viewerControlsSummary) viewerControlsSummary.firstChild.textContent = open ? 'Hide controls ' : 'Controls ';
+    });
+    viewerControls?.addEventListener('click', event => {
+      if (!event.target.closest('.ws-viewer-controls-menu button')) return;
+      queueMicrotask(() => {
+        if (!viewerControls.isConnected || !viewerControls.open) return;
+        if (viewerControls.contains(document.activeElement)) viewerControlsSummary?.focus();
+        viewerControls.open = false;
+      });
     });
 
     pdfTimerButton?.addEventListener('click', () => {
@@ -1564,7 +1604,7 @@ export function renderSubjects(container) {
       if (e.key === 'Escape') {
         if (viewerFullscreen) {
           setPdfFullscreen(false);
-          pdfPanel.querySelector('[data-viewer-fullscreen]').focus();
+          pdfPanel.querySelector('[data-viewer-fullscreen]')?.focus();
         }
         return;
       }
