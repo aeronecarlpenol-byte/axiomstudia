@@ -2253,7 +2253,9 @@ body.ws-reader-active .ws-container { min-height: 0; flex: 1; }
 .resource-fullscreen .resource-navigation { position: relative; z-index: 40; }
 .video-navigation-restore[hidden] { display: none !important; }
 .ws-pdf-viewer-panel.video-navigation-hidden > .resource-navigation,
-.ws-pdf-viewer-panel.video-navigation-hidden > .viewer-resource-list { display: none !important; }
+.ws-pdf-viewer-panel.video-navigation-hidden > .viewer-resource-list,
+.ws-pdf-viewer-panel.video-navigation-hidden .ws-youtube-playlist,
+.ws-youtube-playlist[hidden] { display: none !important; }
 .video-navigation-restore { position: absolute; top: 8px; left: 8px; z-index: 60; }
 .resource-more[open] { background: var(--bg-card); }
 .resource-more-menu > button + button { margin-top: 4px; }

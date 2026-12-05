@@ -1315,9 +1315,11 @@ export function renderSubjects(container) {
     const pdfPanel = container.querySelector('#ws-pdf-viewer-section');
     const videoNavigationHideButton = container.querySelector('[data-video-nav-hide]');
     const videoNavigationShowButton = container.querySelector('[data-video-nav-show]');
+    const videoPlaylistPanel = container.querySelector('#ws-youtube-playlist');
     videoNavigationHideButton?.addEventListener('click', () => {
       videoNavigationHidden = true;
       pdfPanel.classList.add('video-navigation-hidden');
+      if (videoPlaylistPanel) videoPlaylistPanel.hidden = true;
       const resourceList = container.querySelector('#viewer-resource-list');
       if (resourceList) resourceList.hidden = true;
       container.querySelector('[data-viewer-resources]')?.setAttribute('aria-expanded', 'false');
@@ -1329,6 +1331,7 @@ export function renderSubjects(container) {
     videoNavigationShowButton?.addEventListener('click', () => {
       videoNavigationHidden = false;
       pdfPanel.classList.remove('video-navigation-hidden');
+      if (videoPlaylistPanel) videoPlaylistPanel.hidden = false;
       videoNavigationShowButton.hidden = true;
       videoNavigationHideButton?.focus();
     });
