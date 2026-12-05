@@ -75,7 +75,14 @@ class FocusApp {
     this.router = new Router(routes, content);
     this.router.ready = false;
     document.body.classList.add('setup-required');
-    content.innerHTML = '<p role="status">Opening your study space…</p>';
+    content.innerHTML = `
+      <div class="study-space-opening" role="status" aria-live="polite">
+        <div class="study-space-opening-wheel" aria-hidden="true">
+          <img src="assets/jjk-wheel.jpg" alt="">
+        </div>
+        <p class="study-space-opening-text">Opening your study space<span class="study-space-opening-dots" aria-hidden="true"></span></p>
+      </div>
+    `;
   }
 
   setupGlobalEvents() {
