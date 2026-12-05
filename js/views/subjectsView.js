@@ -61,6 +61,8 @@ const resourceVideoId = resource => parseYouTubeUrl(resource?.url || resource?.y
   (/^[A-Za-z0-9_-]{11}$/.test(resource?.videoId || '') ? resource.videoId : null);
 const resourcePlaylistId = resource => (/^[A-Za-z0-9_-]{10,100}$/.test(resource?.playlistId || '') ? resource.playlistId : null) ||
   parseYouTubeResource(resource?.url || resource?.youtubeUrl || '')?.playlistId || null;
+const isGenericPlaylistTitle = value => /^youtube playlist(?:\s*[·-].*)?$/i.test(String(value || '').trim());
+const playlistTitleLookups = new Set();
 const safeResourceUrl = value => {
   try {
     const url = new URL(value);
@@ -242,6 +244,17 @@ export function renderSubjects(container) {
     const activeWeb = activeResource && !activeVideo && !activeImage && activeResource.type !== 'pdf' && safeResourceUrl(activeResource.url) ? activeResource : null;
     const activeVideoId = activeVideo ? resourceVideoId(activeVideo) : null;
     const activePlaylistId = activeVideo ? resourcePlaylistId(activeVideo) : null;
+    if (activeVideo && activePlaylistId && isGenericPlaylistTitle(activeVideo.title) && !playlistTitleLookups.has(activeVideo.id)) {
+      playlistTitleLookups.add(activeVideo.id);
+      resolveResourceName({ url: activeVideo.url || activeVideo.youtubeUrl || '' }).then(title => {
+        if (!title || isGenericPlaylistTitle(title)) return;
+        const current = db.getResources().find(resource => resource.id === activeVideo.id);
+        if (current && isGenericPlaylistTitle(current.title)) {
+          db.updateResource(activeVideo.id, { title });
+          if (container.isConnected) render();
+        }
+      }).catch(() => {});
+    }
     const activeYouTubeUrl = activeVideoId
       ? `https://www.youtube.com/watch?v=${activeVideoId}${activePlaylistId ? '&list=' + activePlaylistId : ''}`
       : `https://www.youtube.com/playlist?list=${activePlaylistId}`;
