@@ -85,6 +85,7 @@ export function mountYouTubeViewer(element, resource, onError, controls = {}) {
   let ready = false;
   let failed = false;
   let readyTimeout = null;
+  let playlistPoll = null;
   let playlistRenderVersion = 0;
   let renderedPlaylistKey = '';
   const start = Math.max(0, Math.floor(Number(resource.lastPlaybackPosition) || 0));
@@ -109,6 +110,7 @@ export function mountYouTubeViewer(element, resource, onError, controls = {}) {
     clearTimeout(loadTimeout);
     clearTimeout(readyTimeout);
     clearInterval(interval);
+    clearInterval(playlistPoll);
     onError(message);
   };
   const loadTimeout = setTimeout(() => fail('YouTube did not load. Check your connection or content blocker, try again, or open this video on YouTube.'), 25000);
@@ -130,6 +132,16 @@ export function mountYouTubeViewer(element, resource, onError, controls = {}) {
     const data = player.getVideoData?.();
     if (data?.title && controls.title) controls.title.textContent = data.title;
     for (const button of [controls.previous, controls.next]) if (button) button.disabled = !player.getPlaylist?.()?.length;
+  };
+  const showPlaylistMessage = message => {
+    const panel = controls.playlist;
+    if (!panel || panel.querySelector('.ws-youtube-playlist-item')) return;
+    const heading = document.createElement('h3');
+    heading.textContent = 'Playlist';
+    const status = document.createElement('p');
+    status.setAttribute('role', 'status');
+    status.textContent = message;
+    panel.replaceChildren(heading, status);
   };
   const renderPlaylist = async () => {
     if (!playlistId || !controls.playlist || disposed || !player) return;
@@ -229,6 +241,19 @@ export function mountYouTubeViewer(element, resource, onError, controls = {}) {
           updateControls();
           if (playlistId && !player.getPlaylist?.()?.length) {
             player.cuePlaylist({ listType: 'playlist', list: playlistId, index: Number(url.searchParams.get('index')) || 0 });
+            let attempts = 0;
+            playlistPoll = setInterval(() => {
+              attempts += 1;
+              renderPlaylist();
+              if (player.getPlaylist?.()?.length) {
+                clearInterval(playlistPoll);
+                playlistPoll = null;
+              } else if (attempts >= 24) {
+                clearInterval(playlistPoll);
+                playlistPoll = null;
+                showPlaylistMessage('The video list could not be loaded. Use the playlist menu in YouTube to browse videos.');
+              }
+            }, 500);
           }
           renderPlaylist();
           interval = setInterval(() => savePosition(), 5000);
@@ -250,10 +275,12 @@ export function mountYouTubeViewer(element, resource, onError, controls = {}) {
   }).catch(() => {
     // If the optional API is blocked, the iframe still provides native playback controls.
     // A failed iframe load has its own bounded timeout and helpful error above.
+    showPlaylistMessage('The video list is unavailable here. Use the playlist menu in YouTube to browse videos.');
   });
   return () => {
     disposed = true;
     clearInterval(interval);
+    clearInterval(playlistPoll);
     clearTimeout(loadTimeout);
     clearTimeout(readyTimeout);
     iframe.removeEventListener('load', loaded);

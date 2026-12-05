@@ -59,6 +59,8 @@ const formatVideoTime = seconds => {
 };
 const resourceVideoId = resource => parseYouTubeUrl(resource?.url || resource?.youtubeUrl || '') ||
   (/^[A-Za-z0-9_-]{11}$/.test(resource?.videoId || '') ? resource.videoId : null);
+const resourcePlaylistId = resource => (/^[A-Za-z0-9_-]{10,100}$/.test(resource?.playlistId || '') ? resource.playlistId : null) ||
+  parseYouTubeResource(resource?.url || resource?.youtubeUrl || '')?.playlistId || null;
 const safeResourceUrl = value => {
   try {
     const url = new URL(value);
@@ -239,7 +241,7 @@ export function renderSubjects(container) {
     const activeImage = activeResource?.type === 'image' ? activeResource : null;
     const activeWeb = activeResource && !activeVideo && !activeImage && activeResource.type !== 'pdf' && safeResourceUrl(activeResource.url) ? activeResource : null;
     const activeVideoId = activeVideo ? resourceVideoId(activeVideo) : null;
-    const activePlaylistId = activeVideo ? (activeVideo.playlistId || parseYouTubeResource(activeVideo.url || '')?.playlistId) : null;
+    const activePlaylistId = activeVideo ? resourcePlaylistId(activeVideo) : null;
     const activeYouTubeUrl = activeVideoId
       ? `https://www.youtube.com/watch?v=${activeVideoId}${activePlaylistId ? '&list=' + activePlaylistId : ''}`
       : `https://www.youtube.com/playlist?list=${activePlaylistId}`;
