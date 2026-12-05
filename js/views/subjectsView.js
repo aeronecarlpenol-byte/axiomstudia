@@ -89,6 +89,7 @@ export function renderSubjects(container) {
   let floatingChangeHandler = null;
   let durationPicker = null;
   let viewerFullscreen = false;
+  let videoNavigationHidden = false;
   let disposeNavigation = null;
   const imageStates = new Map();
   let pdfTimerVisible = false;
@@ -310,7 +311,7 @@ export function renderSubjects(container) {
 
           <!-- ── Left Column (~68% width, full height): PDF Reader ─────────── -->
           <section class="ws-reader-pane" aria-label="Study Viewer">
-            <div class="ws-panel ws-pdf-viewer-panel" aria-label="Study Viewer" id="ws-pdf-viewer-section" tabindex="-1">
+            <div class="ws-panel ws-pdf-viewer-panel ${activeVideo && videoNavigationHidden ? 'video-navigation-hidden' : ''}" aria-label="Study Viewer" id="ws-pdf-viewer-section" tabindex="-1">
               <div class="ws-resource-header resource-navigation">
                 <button type="button" class="btn btn-secondary btn-sm" data-viewer-resources aria-expanded="false" aria-controls="viewer-resource-list">Resources</button>
                 <button type="button" class="btn btn-ghost btn-sm" data-viewer-prev aria-label="Previous resource" title="Previous resource (←)">←</button>
@@ -321,7 +322,9 @@ export function renderSubjects(container) {
                   <button type="button" class="btn btn-ghost btn-sm" data-viewer-timer>Toggle timer</button>
                 </div></details>
                 <button type="button" class="btn btn-secondary btn-sm" data-viewer-fullscreen>${viewerFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}</button>
+                ${activeVideo ? '<button type="button" class="btn btn-secondary btn-sm" data-video-nav-hide title="Hide video navigation">Hide Navigation</button>' : ''}
               </div>
+              ${activeVideo ? `<button type="button" class="btn btn-secondary btn-sm video-navigation-restore" data-video-nav-show ${videoNavigationHidden ? '' : 'hidden'} title="Show video navigation">Show Navigation</button>` : ''}
               <nav id="viewer-resource-list" class="viewer-resource-list" aria-label="Saved subject resources" hidden>
                 ${subjectResources.map(resource => `<button type="button" class="btn btn-secondary btn-sm" data-viewer-resource="${escapeHtml(resource.id)}" aria-current="${resource.id === activeResourceId ? 'true' : 'false'}">${studyResourceDisplay(resource).icon} ${escapeHtml(resource.title)}</button>`).join('')}
                 ${!subjectResources.length ? '<p>No saved resources yet.</p>' : ''}
@@ -1310,6 +1313,25 @@ export function renderSubjects(container) {
     });
 
     const pdfPanel = container.querySelector('#ws-pdf-viewer-section');
+    const videoNavigationHideButton = container.querySelector('[data-video-nav-hide]');
+    const videoNavigationShowButton = container.querySelector('[data-video-nav-show]');
+    videoNavigationHideButton?.addEventListener('click', () => {
+      videoNavigationHidden = true;
+      pdfPanel.classList.add('video-navigation-hidden');
+      const resourceList = container.querySelector('#viewer-resource-list');
+      if (resourceList) resourceList.hidden = true;
+      container.querySelector('[data-viewer-resources]')?.setAttribute('aria-expanded', 'false');
+      if (videoNavigationShowButton) {
+        videoNavigationShowButton.hidden = false;
+        videoNavigationShowButton.focus();
+      }
+    });
+    videoNavigationShowButton?.addEventListener('click', () => {
+      videoNavigationHidden = false;
+      pdfPanel.classList.remove('video-navigation-hidden');
+      videoNavigationShowButton.hidden = true;
+      videoNavigationHideButton?.focus();
+    });
     const pdfTimerButton = container.querySelector('#ws-pdf-timer-toggle');
     const pdfTimerPanel = container.querySelector('#ws-pdf-focus-panel');
     const timerCockpit = container.querySelector('#ws-focus-cockpit');

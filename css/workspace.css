@@ -2232,6 +2232,7 @@ body.ws-reader-active .ws-container { min-height: 0; flex: 1; }
 .resource-fullscreen .ws-pdf-body { height: auto; min-height: 0; }
 .resource-fullscreen .ws-video-body { padding: 0; min-height: 0; }
 .resource-fullscreen .ws-video-frame { width: min(100%, calc((100dvh - 140px) * 16 / 9)); border: 0; box-shadow: none; }
+.resource-fullscreen.video-navigation-hidden .ws-video-frame { width: min(100%, calc(100dvh * 16 / 9)); }
 .resource-fullscreen #ws-web-frame { flex: 1; height: auto; min-height: 0; }
 .resource-fullscreen .ws-image-viewer { flex: 1; min-height: 0; height: 100%; padding: 0; }
 .resource-fullscreen .ws-pdf-upload-btn, .resource-fullscreen #ws-pdf-fullscreen-btn { display: none; }
@@ -2250,6 +2251,10 @@ body.ws-reader-active .ws-container { min-height: 0; flex: 1; }
 
 .content-area > .ws-container:has(.resource-fullscreen) { animation: none !important; }
 .resource-fullscreen .resource-navigation { position: relative; z-index: 40; }
+.video-navigation-restore[hidden] { display: none !important; }
+.ws-pdf-viewer-panel.video-navigation-hidden > .resource-navigation,
+.ws-pdf-viewer-panel.video-navigation-hidden > .viewer-resource-list { display: none !important; }
+.video-navigation-restore { position: absolute; top: 8px; left: 8px; z-index: 60; }
 .resource-more[open] { background: var(--bg-card); }
 .resource-more-menu > button + button { margin-top: 4px; }
 
