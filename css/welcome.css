@@ -19,15 +19,15 @@ body.setup-required #main-content {
 }
 .study-space-opening-wheel {
   position: relative; display: grid; place-items: center;
-  width: clamp(170px, 24vw, 250px); aspect-ratio: 1; overflow: hidden; border-radius: 50%;
+  width: clamp(220px, 28vw, 340px); aspect-ratio: 736 / 1308; overflow: visible;
   filter: drop-shadow(0 0 18px rgba(181, 151, 238, .26));
   animation: study-space-wheel-glow 2.8s ease-in-out infinite;
 }
 .study-space-opening-wheel img {
-  display: block; width: 100%; height: 100%; object-fit: cover; object-position: center;
-  mix-blend-mode: screen; animation: study-space-wheel-turn 8s steps(8, end) infinite;
+  display: block; width: 100%; height: 100%; object-fit: contain; object-position: center;
+  animation: study-space-wheel-turn 8s steps(8, end) infinite;
 }
-html[data-theme="light"] .study-space-opening-wheel img { mix-blend-mode: multiply; filter: invert(1); }
+html[data-theme="light"] .study-space-opening-wheel img { filter: invert(1); }
 .study-space-opening-text { margin: 0; font-size: .95rem; font-weight: 600; letter-spacing: .02em; }
 .study-space-opening-dots::after { display: inline-block; width: 1.4em; content: "···"; animation: study-space-dots 1.2s steps(4, end) infinite; }
 @keyframes study-space-wheel-turn { to { transform: rotate(360deg); } }
