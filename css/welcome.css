@@ -25,7 +25,8 @@ body.setup-required #main-content {
 }
 .study-space-opening-wheel img {
   display: block; width: 100%; height: 100%; object-fit: contain; object-position: center;
-  animation: study-space-wheel-turn 8s steps(8, end) infinite;
+  transform-origin: 50% 50%;
+  animation: study-space-wheel-turn 8s linear infinite;
 }
 html[data-theme="light"] .study-space-opening-wheel img { filter: invert(1); }
 .study-space-opening-text { margin: 0; font-size: .95rem; font-weight: 600; letter-spacing: .02em; }
