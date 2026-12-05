@@ -317,14 +317,10 @@ export function renderSubjects(container) {
                 <button type="button" class="btn btn-ghost btn-sm" data-viewer-prev aria-label="Previous resource" title="Previous resource (←)">←</button>
                 <button type="button" class="btn btn-ghost btn-sm" data-viewer-next aria-label="Next resource" title="Next resource (→)">→</button>
                 <span class="resource-active-title">${escapeHtml(activeResource?.title || 'Study Viewer')}</span>
-                <details class="resource-more"><summary title="More options">More</summary><div class="resource-more-menu">
-                  <button type="button" class="btn btn-secondary btn-sm" id="ws-change-resource" aria-controls="ws-resource-picker" aria-expanded="${!activeVideo && !activeWeb && !activeImage && !pdfIsOpen}">Add Resource</button>
-                  <button type="button" class="btn btn-ghost btn-sm" data-viewer-timer>Toggle timer</button>
-                </div></details>
+                <button type="button" class="btn btn-secondary btn-sm" id="ws-change-resource" aria-controls="ws-resource-picker" aria-expanded="${!activeVideo && !activeWeb && !activeImage && !pdfIsOpen}">Add Resource</button>
                 <button type="button" class="btn btn-secondary btn-sm" data-viewer-fullscreen>${viewerFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}</button>
-                ${activeVideo ? '<button type="button" class="btn btn-secondary btn-sm" data-video-nav-hide title="Hide video navigation">Hide Navigation</button>' : ''}
+                ${activeVideo ? `<button type="button" class="btn btn-secondary btn-sm video-navigation-toggle" data-video-nav-toggle aria-expanded="${!videoNavigationHidden}" title="${videoNavigationHidden ? 'Show' : 'Hide'} video navigation">${videoNavigationHidden ? 'Show Navigation' : 'Hide Navigation'}</button>` : ''}
               </div>
-              ${activeVideo ? `<button type="button" class="btn btn-secondary btn-sm video-navigation-restore" data-video-nav-show ${videoNavigationHidden ? '' : 'hidden'} title="Show video navigation">Show Navigation</button>` : ''}
               <nav id="viewer-resource-list" class="viewer-resource-list" aria-label="Saved subject resources" hidden>
                 ${subjectResources.map(resource => `<button type="button" class="btn btn-secondary btn-sm" data-viewer-resource="${escapeHtml(resource.id)}" aria-current="${resource.id === activeResourceId ? 'true' : 'false'}">${studyResourceDisplay(resource).icon} ${escapeHtml(resource.title)}</button>`).join('')}
                 ${!subjectResources.length ? '<p>No saved resources yet.</p>' : ''}
@@ -663,7 +659,6 @@ export function renderSubjects(container) {
       await floatingTimer.open({ subjectId: currentSubject.id, resourceId: activeResourceId });
     });
     function showResourcePicker(show) {
-      container.querySelector('.resource-more').open = false;
       picker.hidden = !show;
       resourceContent.hidden = show;
       changeResource.setAttribute('aria-expanded', String(show));
@@ -1313,27 +1308,19 @@ export function renderSubjects(container) {
     });
 
     const pdfPanel = container.querySelector('#ws-pdf-viewer-section');
-    const videoNavigationHideButton = container.querySelector('[data-video-nav-hide]');
-    const videoNavigationShowButton = container.querySelector('[data-video-nav-show]');
+    const videoNavigationToggle = container.querySelector('[data-video-nav-toggle]');
     const videoPlaylistPanel = container.querySelector('#ws-youtube-playlist');
-    videoNavigationHideButton?.addEventListener('click', () => {
-      videoNavigationHidden = true;
-      pdfPanel.classList.add('video-navigation-hidden');
-      if (videoPlaylistPanel) videoPlaylistPanel.hidden = true;
+    videoNavigationToggle?.addEventListener('click', () => {
+      videoNavigationHidden = !videoNavigationHidden;
+      pdfPanel.classList.toggle('video-navigation-hidden', videoNavigationHidden);
+      if (videoPlaylistPanel) videoPlaylistPanel.hidden = videoNavigationHidden;
       const resourceList = container.querySelector('#viewer-resource-list');
       if (resourceList) resourceList.hidden = true;
       container.querySelector('[data-viewer-resources]')?.setAttribute('aria-expanded', 'false');
-      if (videoNavigationShowButton) {
-        videoNavigationShowButton.hidden = false;
-        videoNavigationShowButton.focus();
-      }
-    });
-    videoNavigationShowButton?.addEventListener('click', () => {
-      videoNavigationHidden = false;
-      pdfPanel.classList.remove('video-navigation-hidden');
-      if (videoPlaylistPanel) videoPlaylistPanel.hidden = false;
-      videoNavigationShowButton.hidden = true;
-      videoNavigationHideButton?.focus();
+      videoNavigationToggle.textContent = videoNavigationHidden ? 'Show Navigation' : 'Hide Navigation';
+      videoNavigationToggle.title = `${videoNavigationHidden ? 'Show' : 'Hide'} video navigation`;
+      videoNavigationToggle.setAttribute('aria-expanded', String(!videoNavigationHidden));
+      videoNavigationToggle.focus();
     });
     const pdfTimerButton = container.querySelector('#ws-pdf-timer-toggle');
     const pdfTimerPanel = container.querySelector('#ws-pdf-focus-panel');
@@ -1344,7 +1331,6 @@ export function renderSubjects(container) {
       const fullscreen = viewerFullscreen;
       const showTimer = fullscreen && pdfTimerVisible;
       pdfPanel.classList.toggle('fullscreen', fullscreen);
-      pdfPanel.querySelector('[data-viewer-timer]').hidden = !pdfIsOpen;
       pdfPanel.classList.toggle('resource-fullscreen', fullscreen);
       pdfPanel.querySelector('[data-viewer-fullscreen]').textContent = fullscreen ? 'Exit Fullscreen' : 'Fullscreen';
       if (!pdfTimerButton || !pdfTimerPanel) return;
@@ -1380,7 +1366,6 @@ export function renderSubjects(container) {
       zoomPdf: direction => container.querySelector(direction > 0 ? '#ws-pdf-zoom-in-btn' : '#ws-pdf-zoom-out-btn')?.click()
     });
 
-    pdfPanel.querySelector('[data-viewer-timer]').addEventListener('click', () => pdfTimerButton?.click());
     pdfTimerButton?.addEventListener('click', () => {
       pdfTimerVisible = !pdfTimerVisible;
       syncPdfFullscreen();

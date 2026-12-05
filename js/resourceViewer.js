@@ -117,7 +117,7 @@ export function mountResourceNavigation(panel, options) {
       event.stopPropagation();
       const more = panel.querySelector('.resource-more');
       if (!list.hidden) { closeList(); resourcesButton.focus(); }
-      else if (more.open) more.open = false;
+      else if (more?.open) more.open = false;
       else if (options.fullscreen()) options.setFullscreen(false);
       return;
     }
