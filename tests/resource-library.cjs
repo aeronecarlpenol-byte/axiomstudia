@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 
 const root = path.resolve(__dirname, '..');
 const edge = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
-const seed = {
+const seed = {userProfile:{name:'Tester'},
   subjects: [
     {id:'math',code:'DE',name:'Differential Equations',color:'#8855ff'},
     {id:'circuits',code:'DC',name:'Elementary DC Circuits',color:'#8855ff'},
@@ -45,6 +45,7 @@ const seed = {
           element.innerHTML = '<span>Player ready</span>';
           setTimeout(() => options.events.onReady(), 0);
         }
+        getPlaylist(){return ['dQw4w9WgXcQ']}
         getCurrentTime() { return 1125; }
         destroy() {}
       }
@@ -104,7 +105,7 @@ const seed = {
     await page.locator('#move-resource-form').evaluate(form=>form.requestSubmit());
     assert.equal(await group('circuits').locator('.resource-card').count(),2);
     const moved = (await stored()).find(r=>r.id==='pdf-1');
-    assert.deepEqual(moved,{...seed.resources[0],subjectId:'circuits'});
+    assert.deepEqual(moved,{...seed.resources[0],subjectId:'circuits',folderId:null});
     await page.reload();
     assert.equal(await group('circuits').locator('.resource-card').count(),2);
     await page.locator('#btn-add-resource').click();

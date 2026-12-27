@@ -57,7 +57,7 @@ export class TimerEngine {
     const remaining = this._deadlineMs === null ? this.remainingSeconds :
       Math.max(0, (this._deadlineMs - Date.now()) / 1000);
     const elapsed = active ? this._elapsedBeforeRestart + this.totalSeconds - remaining : 0;
-    this.reset();
+    this.reset({restarting:active});
     this._elapsedBeforeRestart = elapsed;
     this.selectedDurationMinutes = minutes;
     this.durationMinutes = minutes;
@@ -261,8 +261,11 @@ export class TimerEngine {
     }
   }
 
-  reset() {
+  reset({restarting=false}={}) {
     this.recordProgress();
+    if(!restarting && this.startTime && ['running','paused'].includes(this.state)){
+      this.onReset?.('timer-'+this.startTime);
+    }
     clearInterval(this.timerInterval);
     this.timerInterval = null;
     this._deadlineMs = null;

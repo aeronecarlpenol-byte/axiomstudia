@@ -18,21 +18,22 @@ export function renderAnalytics(container) {
   let stored={};try{stored=JSON.parse(localStorage.getItem(KEY)||'{}')}catch{}
   const years=[...new Set([...db.getSubjects().map(s=>db.getSubjectPeriod(s).schoolYear),db.getAcademicPeriod().schoolYear].filter(Boolean))].sort((a,b)=>b.localeCompare(a));
   let year=years.includes(stored.year)?stored.year:(db.getAcademicPeriod().schoolYear||years[0]||'');
-  let term=TERMS.includes(stored.term)||stored.term==='overall'?stored.term:TERMS[0];
+  let term=TERMS.includes(stored.term)||stored.term==='overall'?stored.term:(db.getAcademicPeriod().semester||'overall');
   const subjects=periodSubjects(year,term), ids=new Set(subjects.map(s=>s.id));
   const sessions=db.getFocusSessions().filter(s=>!s.inProgress&&(!s.subjectId||ids.has(s.subjectId)));
   const preference = 'axiom_study_session_logs_collapsed';
-  let collapsed = false;
-  try { collapsed = localStorage.getItem(preference) === '1'; } catch { /* Default to expanded. */ }
+  let collapsed = true;
+  try { collapsed = localStorage.getItem(preference) !== '0'; } catch { /* Default to collapsed. */ }
   let logRows = studyLogRows(sessions);
   const tasks = db.getTasks().filter(t=>ids.has(t.subjectId));
   const gwa=calculateGWA(subjects,db.getGradingSystem(),'final');
 
+  const grades=['prelim','midterm','endterm'].map(key=>calculateGWA(subjects,db.getGradingSystem(),key).value);
   const totalFocusMinutes = sessions.reduce((sum, s) => sum + (s.durationMinutes || 0), 0);
   const avgSessionLength = sessions.length ? Math.round(totalFocusMinutes / sessions.length) : 0;
 
   // Streak & consistency
-  const studyDates = new Set(sessions.map(s => s.startTime ? s.startTime.split('T')[0] : null).filter(Boolean));
+  const studyDates = new Set(sessions.map(s => s.startTime ? db.getTodayDate(new Date(s.startTime)) : null).filter(Boolean));
   const streak = studyDates.size; // Active study days
 
   const completedCount = tasks.filter(t => t.status === 'completed').length;
@@ -62,9 +63,9 @@ export function renderAnalytics(container) {
       </div>
 
       <div class="card" style="text-align: center;">
-        <div style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase;">Completed Sessions</div>
+        <div style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase;">Tasks completed</div>
         <div style="font-size: 1.8rem; font-weight: 700; font-family: var(--font-mono); color: var(--accent-indigo); margin-top: 4px;">
-          ${sessions.length}
+          ${completedCount} / ${tasks.length}
         </div>
       </div>
 
@@ -76,7 +77,7 @@ export function renderAnalytics(container) {
       </div>
 
       <div class="card" style="text-align: center;">
-        <div style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase;">Active Days Streak</div>
+        <div style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase;">Study days</div>
         <div style="font-size: 1.8rem; font-weight: 700; font-family: var(--font-mono); color: var(--accent-amber); margin-top: 4px;">
           ${streak} days
         </div>
@@ -84,10 +85,13 @@ export function renderAnalytics(container) {
     </div>
 
     <!-- Charts Row -->
+    <details class="term-trend" ${grades.filter(v=>v!=null).length>1?'':'hidden'}><summary>GWA by grading period</summary>
+      ${grades.map((v,i)=>['Prelim','Midterm','Endterm'][i]+' '+(v==null?'—':v.toFixed(2))).join(' · ')}
+    </details>
     <div class="analytics-charts">
       <div class="card focus-history">
         <div class="card-header">
-          <div class="card-title">📊 7-Day Focus Distribution</div>
+          <div class="card-title">Weekly study time</div>
           <button type="button" class="btn btn-ghost btn-sm" data-focus-action="calendar" aria-label="Choose a focus history date" aria-expanded="false" aria-controls="focus-history-calendar">📅</button>
         </div>
         <div class="focus-history-modes" role="group" aria-label="Focus distribution view">

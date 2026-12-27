@@ -75,6 +75,13 @@ const INITIAL_DATABASE = {
   dailyReflections: []
 };
 
+// A cloud snapshot may predate fields introduced in the current local schema.
+function fillMissingFields(data) {
+  for (const [key, value] of Object.entries(INITIAL_DATABASE)) {
+    if (data[key] === undefined) data[key] = JSON.parse(JSON.stringify(value));
+  }
+}
+
 class Database {
   constructor() {
     this.subscribers = new Set();
@@ -109,9 +116,7 @@ class Database {
           const classifiedCalendar = reconcileCalendarEntries(parsed);
           cleanWorkspace(parsed);
           const migratedTaskSchedules = migrateTaskSchedules(parsed);
-          for (const [key, value] of Object.entries(INITIAL_DATABASE)) {
-            if (parsed[key] === undefined) parsed[key] = JSON.parse(JSON.stringify(value));
-          }
+          fillMissingFields(parsed);
           for (const [field, key] of Object.entries({ studyActivity: 'axiom_study_activity', pdfProgress: 'axiom_pdf_progress', pdfBookmarks: 'axiom_pdf_bookmarks' })) {
             if (parsed[field] === undefined) {
               try { parsed[field] = JSON.parse(localStorage.getItem(key) || 'null'); } catch {}
@@ -154,6 +159,7 @@ class Database {
 
   save(data = this.data) {
     try {
+      fillMissingFields(data);
       migrateTaskSchedules(data);
       // Scrub retired profile fields from local migrations and cloud hydration.
       if (data.userProfile) delete data.userProfile.studentId;
@@ -327,8 +333,7 @@ class Database {
   getTaskById(id) { return this.data.tasks.find(t => t.id === id); }
   getTasksBySubject(subjectId) { return this.getTasks().filter(t => t.subjectId === subjectId); }
   getOverdueTasks() {
-    const now = Date.now();
-    return this.getTasks().filter(t => t.status !== 'completed' && t.deadline && new Date(t.deadline).getTime() < now);
+    return this.getTasks().filter(t => t.status !== 'completed' && this.getTaskDeadlineStatus(t)==='overdue');
   }
 
   getTodayDate(d = new Date()) {
@@ -363,7 +368,7 @@ class Database {
     if (task.status === 'completed') return 'completed';
     if (!task.deadline) return 'no_deadline';
 
-    const deadlineDate = new Date(task.deadline);
+    const deadlineDate = new Date(/^\d{4}-\d{2}-\d{2}$/.test(task.deadline)?task.deadline+'T00:00:00':task.deadline);
     if (isNaN(deadlineDate.getTime())) return 'no_deadline';
 
     const now = new Date();
@@ -534,9 +539,28 @@ class Database {
     if (Object.hasOwn(updates, 'scheduledDate') && updates.scheduledDate !== null && !validDateKey(updates.scheduledDate)) return;
     const idx = this.data.tasks.findIndex(t => t.id === id);
     if (idx !== -1) {
-      this.data.tasks[idx] = { ...this.data.tasks[idx], ...updates };
+      const previous=this.data.tasks[idx];
+      const task=this.data.tasks[idx]={...previous,...updates};
+      if(updates.status==='completed' && previous.status!=='completed' && [1,7].includes(task.repeatDays) && !task.nextOccurrence){
+        const shift=value=>{
+          const day=new Date((value||this.getTodayDate()).slice(0,10)+'T12:00:00');
+          day.setDate(day.getDate()+task.repeatDays);
+          return this.getTodayDate(day)+(value?.slice(10)||'');
+        };
+        const next={...task,status:'not_started',completedAt:null,
+          scheduledDate:shift(task.scheduledDate),deadline:shift(task.deadline),
+          subtasks:(task.subtasks||[]).map(item=>({...item,completed:false})),
+          submissionChecklist:(task.submissionChecklist||[]).map(item=>({...item,checked:false}))};
+        task.nextOccurrence=next.id='task-'+Date.now()+'-'+Math.random().toString(36).slice(2,9);
+        this.data.tasks.unshift(next);
+      }
       this.save();
     }
+  }
+  restoreTask(task) {
+    if(!task?.id||this.getTaskById(task.id))return;
+    this.data.tasks.unshift(task);
+    this.save();
   }
   deleteTask(id) {
     this.data.tasks = this.data.tasks.filter(t => t.id !== id);
@@ -673,6 +697,18 @@ class Database {
   }
 
   // Focus Sessions
+  finishCheckpoint(id) {
+    const sessions=this.data.focusSessions;
+    const session=sessions.find(item=>item.id===id && item.inProgress);
+    if(!session)return;
+    // A reset ends the checkpoint without completing its associated task.
+    if(session.durationSeconds===0)sessions.splice(sessions.indexOf(session),1);
+    else {
+      delete session.inProgress;
+      delete session.awaitingStudyLog;
+    }
+    this.save();
+  }
   getFocusSessions() { return this.data.focusSessions; }
   addFocusSession(session, { recordOnly = false, progress = false } = {}) {
     const start = new Date(session.startTime).getTime();

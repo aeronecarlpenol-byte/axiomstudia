@@ -3,7 +3,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..');
-const seed={subjects:[{id:'math',code:'MATH',name:'Mathematics',units:3,grades:{prelim:85},targetGrade:90},{id:'science',code:'SCI',name:'Science',units:3,grades:{}}],tasks:[],resources:[{id:'pdf',type:'pdf',title:'Preserved resource'}],gradingSystem:{minimum:0,maximum:100,passing:75,direction:'higher'}};
+const seed = {userProfile:{name:'Tester'},subjects:[{id:'math',code:'MATH',name:'Mathematics',units:3,grades:{prelim:85},targetGrade:90},{id:'science',code:'SCI',name:'Science',units:3,grades:{}}],tasks:[],resources:[{id:'pdf',type:'pdf',title:'Preserved resource'}],gradingSystem:{minimum:0,maximum:100,passing:75,direction:'higher'}};
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.EDGE_PATH||'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',headless:true});
  try {
@@ -169,7 +169,11 @@ const seed={subjects:[{id:'math',code:'MATH',name:'Mathematics',units:3,grades:{
   await trigger.click();
   await page.waitForURL('**/#grade-planner?subject=math');
   await card.waitFor({state:'visible'});
+  // Changing scale preserves recorded grades. Enter valid values for the new scale.
   await recorded('endterm').fill('');
+  await recorded('prelim').fill('1.40');
+  await recorded('midterm').fill('1.40');
+  await target.fill('1.40');
   assert.match(await note.innerText(),/Required Endterm: ≤ 1.40/);
   assert.equal(await explore.getAttribute('open'),null);
   assert.deepEqual((await database()).resources,seed.resources);

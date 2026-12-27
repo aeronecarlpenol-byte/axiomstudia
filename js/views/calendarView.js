@@ -3,7 +3,7 @@ import { CALENDAR_TYPES, agendaIsDone } from '../calendarClassification.js';
  * Calendar and workload view. All entries come from the user's workspace.
  */
 import { db } from '../db.js';
-import { showCreateTaskModal, showEditTaskModal } from './tasksView.js';
+import { deleteWithUndo, showCreateTaskModal, showEditTaskModal } from './tasksView.js';
 import { taskScheduledDate, validDateKey } from '../taskSchedule.js';
 
 export function renderCalendar(container) {
@@ -270,7 +270,7 @@ export function renderCalendar(container) {
     dialog.querySelector('#calendar-edit-task').addEventListener('click', () => { close(); showEditTaskModal(task, render); });
     dialog.querySelector('#calendar-delete-task').addEventListener('click', () => {
       if (!window.confirm(`Delete task "${task.title}"?`)) return;
-      db.deleteTask(task.id);
+      deleteWithUndo(task,render);
       close();
       render();
     });
@@ -358,6 +358,10 @@ export function renderCalendar(container) {
   };
   const dayInterval = setInterval(refreshDay, 60000);
   document.addEventListener('visibilitychange', refreshDay);
+  if(linkedExam&&(!linkedExam.date||params.has('edit'))){
+    history.replaceState(null,'','#calendar?date='+selectedDateKey);
+    openExamForm(linkedExam);
+  }
   if (params.get('view') === 'exams') container.querySelector('.calendar-selected-day').scrollIntoView({ block: 'start' });
   return () => { clearInterval(dayInterval); document.removeEventListener('visibilitychange', refreshDay); };
 }

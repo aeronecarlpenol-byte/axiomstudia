@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 
 const root = path.resolve(__dirname, '..');
 const seed = {
-  version: 16, userProfile: { theme: 'dark' },
+  version: 16, userProfile: { name:'Tester',theme: 'dark' },
   subjects: [{ id: 'math', code: 'MATH', name: 'Mathematics' }],
   tasks: [], topics: [], focusSessions: [],
   resources: [{ id: 'imported', subjectId: 'math', title: 'Imported lecture', type: 'link', url: 'https://youtube.com/live/M7lc1UVf-VE', lastPlaybackPosition: 120 }]

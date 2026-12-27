@@ -40,6 +40,8 @@ function getStatusChipHtml(task) {
   return `<span class="task-status-chip ${cls}">${label}</span>`;
 }
 
+const escapeTask = value => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+
 export function renderTasks(container) {
   let filterSubject = 'all';
   let filterStatus = 'all';
@@ -106,8 +108,10 @@ export function renderTasks(container) {
           </p>
         </div>
         <div style="display:flex; gap:var(--space-2); flex-wrap:wrap;">
-          ${completedCount > 0 ? `<button class="btn btn-secondary btn-sm" id="btn-clear-completed" style="color:var(--accent-amber);">🗑 Clear Completed (${completedCount})</button>` : ''}
+          ${totalTasks.length?'<details class="desk-menu"><summary title="Manage tasks" aria-label="Manage tasks">•••</summary><div>':''}
+          ${completedCount > 0 ? `<button class="btn btn-secondary btn-sm" id="btn-clear-completed" style="color:var(--accent-amber);">Clear Completed (${completedCount})</button>` : ''}
           ${totalTasks.length > 0 ? `<button class="btn btn-ghost btn-sm" id="btn-clear-all" style="color:var(--accent-rose);">Clear All</button>` : ''}
+          ${totalTasks.length?'</div></details>':''}
           <button class="btn btn-primary" id="btn-create-task">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
             New Task
@@ -179,14 +183,15 @@ export function renderTasks(container) {
               <div class="task-content">
                 <div class="task-header">
                   ${getStatusChipHtml(task)}
-                  <span class="badge ${task.priority === 'urgent' ? 'badge-rose' : task.priority === 'high' ? 'badge-amber' : 'badge-cyan'}">${task.priority.toUpperCase()}</span>
+                  <span class="badge ${task.priority === 'urgent' ? 'badge-rose' : task.priority === 'high' ? 'badge-amber' : 'badge-cyan'}">${(task.priority||'medium').toUpperCase()}</span>
                   <span class="task-type-badge">${typeLabel}</span>
                   ${sub ? `<span class="badge" style="background:${sub.color}22; color:${sub.color};">${sub.code}</span>` : ''}
                 </div>
 
-                <div class="task-title" style="margin-top:5px;">${task.title}</div>
+                <div class="task-title" style="margin-top:5px;">${escapeTask(task.title)}</div>
 
-                ${task.description ? `<p style="font-size:0.83rem; color:var(--text-muted); margin-top:4px;">${task.description}</p>` : ''}
+                ${task.description||task.notes||subtaskTotal||task.submissionChecklist?.length||task.externalLinks?.length?'<details class="task-extra"><summary>Details</summary>':''}
+                ${task.description ? `<p style="font-size:0.83rem; color:var(--text-muted); margin-top:4px;">${escapeTask(task.description)}</p>` : ''}
 
                 ${task.notes ? `<div style="font-size:0.8rem; color:var(--text-secondary); background:var(--bg-surface); border-radius:var(--radius-sm); padding:6px 10px; margin-top:6px; border: 1px solid var(--border-subtle);">📌 ${task.notes}</div>` : ''}
 
@@ -204,7 +209,7 @@ export function renderTasks(container) {
                     ${task.subtasks.map(st => `
                       <label class="subtask-item">
                         <input type="checkbox" ${st.completed ? 'checked' : ''} data-action="toggle-subtask" data-st-id="${st.id}">
-                        <span style="${st.completed ? 'text-decoration:line-through; opacity:0.6;' : ''}">${st.text}</span>
+                        <span style="${st.completed ? 'text-decoration:line-through; opacity:0.6;' : ''}">${escapeTask(st.text)}</span>
                       </label>
                     `).join('')}
                   </div>
@@ -236,23 +241,15 @@ export function renderTasks(container) {
                   </div>
                 ` : ''}
 
+                ${task.description||task.notes||subtaskTotal||task.submissionChecklist?.length||task.externalLinks?.length?'</details>':''}
                 <div class="task-meta">
-                  ${top ? `<span>Topic: <b>${top.name}</b></span>` : ''}
-                  ${taskScheduledDate(task) ? `<span>Scheduled: <b>${taskScheduledDate(task)}</b></span>` : ''}
-                  ${task.deadline ? `<span>Due: <b>${new Date(task.deadline).toLocaleDateString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</b></span>` : ''}
-                  <span>⏱ ${task.estimatedMinutes || 45}m est.</span>
-                  <span>Status: <b style="text-transform:capitalize;">${task.status.replace('_', ' ')}</b></span>
+                  ${task.deadline ? '<span class="'+(!isCompleted&&db.getTaskDeadlineStatus(task)==='overdue'?'late':'')+'">'+(!isCompleted&&db.getTaskDeadlineStatus(task)==='overdue'?'Overdue · ':'Due ')+task.deadline.slice(0,10)+'</span>' : ''}
                 </div>
               </div>
 
               <div style="display:flex; flex-direction:column; gap:var(--space-2); align-self:flex-start; flex-shrink:0;">
-                <button class="btn btn-secondary btn-sm" data-action="focus-task">▶ Focus</button>
-                <button class="btn btn-secondary btn-sm" data-action="edit-task">✏ Edit</button>
-                ${isCompleted ? `
-                  <button class="btn btn-ghost btn-sm" data-action="remove-done-task" style="color:var(--accent-rose); font-weight:600;" title="Remove this completed task from the list">🗑 Remove Done</button>
-                ` : `
-                  <button class="btn btn-ghost btn-sm" data-action="delete-task" style="color:var(--accent-rose);">Delete</button>
-                `}
+                <button class="btn btn-secondary btn-sm" data-action="focus-task">Study</button>
+                <button class="btn btn-ghost btn-sm" data-action="edit-task">Edit</button>
               </div>
             </div>
           `;
@@ -305,25 +302,14 @@ export function renderTasks(container) {
       });
 
       card.querySelector('[data-action="focus-task"]')?.addEventListener('click', () => {
-        JustStartEngine.launchTask(task);
+        if(!task.subjectId)return JustStartEngine.launchTask(task);
+        sessionStorage.setItem('axiom_target_subject_id',task.subjectId);
+        sessionStorage.setItem('axiom_target_task_id',task.id);
+        location.hash='#subjects';
       });
 
       card.querySelector('[data-action="edit-task"]')?.addEventListener('click', () => {
         showEditTaskModal(task, render);
-      });
-
-      card.querySelector('[data-action="remove-done-task"]')?.addEventListener('click', () => {
-        db.deleteTask(taskId);
-        window.showToast?.('Completed task removed from list.');
-        render();
-      });
-
-      card.querySelector('[data-action="delete-task"]')?.addEventListener('click', () => {
-        if (confirm(`Delete task "${task.title}"?`)) {
-          db.deleteTask(taskId);
-          window.showToast?.('Task removed from list.');
-          render();
-        }
       });
 
       card.querySelectorAll('[data-action="toggle-subtask"]').forEach(box => {
@@ -356,7 +342,7 @@ export function renderTasks(container) {
 }
 
 function taskFormFields(subjects, task = {}, prefix = 'task', create = false) {
-  const escape = value => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+
   const pad = n => String(n).padStart(2, '0');
   const date = task.deadline ? new Date(task.deadline) : null;
   const deadline = validDateKey(task.deadline) ? task.deadline : date && !isNaN(date.getTime())
@@ -366,27 +352,39 @@ function taskFormFields(subjects, task = {}, prefix = 'task', create = false) {
   return `
     <div class="form-group">
       <label class="form-label" for="${prefix}-title">Task Title *</label>
-      <input id="${prefix}-title" type="text" name="title" required value="${escape(task.title)}" />
+      <input id="${prefix}-title" type="text" name="title" required value="${escapeTask(task.title)}" />
     </div>
 
     <div class="form-group">
       <label class="form-label" for="${prefix}-subject">Subject</label>
       <select name="subjectId" id="${prefix}-subject">
         <option value=""></option>
-        ${subjects.map(s => `<option value="${escape(s.id)}" ${task.subjectId === s.id ? 'selected' : ''}>${escape(s.code)} – ${escape(s.name)}</option>`).join('')}
+        ${subjects.map(s => `<option value="${escapeTask(s.id)}" ${task.subjectId === s.id ? 'selected' : ''}>${escapeTask(s.code)} – ${escapeTask(s.name)}</option>`).join('')}
       </select>
     </div>
-    ${create ? '' : `<div class="form-group">
+    <div class="form-group">
       <label class="form-label" for="${prefix}-deadline">Deadline</label>
       <input id="${prefix}-deadline" type="date" name="deadline" value="${deadline}" />
-    </div>`}
+    </div>
 
-${create ? '' : `<div class="form-group">
+    <details class="task-options"><summary>More options</summary>
+      <label>Priority<select name="priority">${['low','medium','high','urgent'].map(p=>'<option '+((task.priority||'medium')===p?'selected':'')+'>'+p+'</option>').join('')}</select></label>
+      <label>Description<textarea name="description">${escapeTask(task.description||'')}</textarea></label>
+      <label>Estimated minutes<input name="estimatedMinutes" type="number" min="1" value="${escapeTask(task.estimatedMinutes||45)}"></label>
+      <label>Deadline time<input type="time" name="deadlineTime" value="${escapeTask(task.deadline?.slice(11,16)||'')}"></label>
+      <label>Repeat when completed<select name="repeatDays">
+        <option value="0">Never</option>
+        <option value="1" ${task.repeatDays===1?'selected':''}>Daily</option>
+        <option value="7" ${task.repeatDays===7?'selected':''}>Weekly</option>
+      </select></label>
+      <label>Scheduled date<input type="date" name="scheduledDate" value="${escapeTask(task.scheduledDate||'')}"></label>
+      <label>Add subtasks, one per line<textarea name="newSubtasks"></textarea></label>
+<div class="form-group">
       <label class="form-label" for="${prefix}-type">Task Type</label>
       <select id="${prefix}-type" name="taskType">
         ${Object.entries(TASK_TYPE_LABELS).map(([key, label]) => `<option value="${key}" ${(task.taskType || 'assignment') === key ? 'selected' : ''}>${label}</option>`).join('')}
       </select>
-    </div>`}
+    </div></details>
   `;
 }
 
@@ -402,7 +400,11 @@ function readTaskForm(form) {
   return {
     title,
     subjectId: fd.get('subjectId') || null,
-    ...(form.elements.deadline ? { deadline: fd.get('deadline') || null } : {}),
+    ...(form.elements.deadline ? { deadline: fd.get('deadline') ? fd.get('deadline')+(fd.get('deadlineTime')?'T'+fd.get('deadlineTime'):'') : null } : {}),
+    repeatDays:Number(fd.get('repeatDays')),priority:fd.get('priority'),description:fd.get('description'),
+    estimatedMinutes:Number(fd.get('estimatedMinutes'))||45,
+    scheduledDate:fd.get('scheduledDate')||null,
+    subtasks:fd.get('newSubtasks').split(/\r?\n/).map(s=>s.trim()).filter(Boolean).map(title=>({id:crypto.randomUUID(),text:title,completed:false})),
     taskType: fd.get('taskType') || 'assignment'
   };
 }
@@ -417,8 +419,8 @@ export function showCreateTaskModal(onComplete, prefillSubjectId = null, schedul
       </div>
       <div class="modal-body">
         <form id="create-task-form">
-          ${validDateKey(scheduledDate) ? `<p class="task-scheduled-note">Scheduled for ${scheduledDate}</p>` : '<p class="task-scheduled-note">Scheduled for today. Change the date later in Edit Task.</p>'}
-          ${taskFormFields(db.getSubjects(), { subjectId: prefillSubjectId }, 'create-task', true)}
+
+          ${taskFormFields(db.getSubjects(), { subjectId: prefillSubjectId, deadline:scheduledDate||db.getTodayDate() }, 'create-task', true)}
         </form>
       </div>
       <div class="modal-footer">
@@ -438,20 +440,17 @@ export function showCreateTaskModal(onComplete, prefillSubjectId = null, schedul
     const taskDate = validDateKey(scheduledDate) ? scheduledDate : db.getTodayDate();
     db.addTask({
       ...values,
-      priority: 'medium',
-      description: '',
-      scheduledDate: taskDate,
-      deadline: taskDate,
+      scheduledDate: values.scheduledDate||values.deadline?.slice(0,10)||taskDate,
+      deadline: values.deadline||taskDate,
       topicId: null,
-      estimatedMinutes: 45,
       notes: '',
       status: 'not_started',
-      subtasks: [],
+      subtasks: values.subtasks,
       submissionChecklist: [],
       externalLinks: [],
       attachedResources: []
     });
-    window.showToast?.(scheduledDate ? 'Task created and scheduled!' : 'Task created for today!');
+    window.showToast?.('Task created.');
     close();
     if (onComplete) onComplete();
   });
@@ -473,7 +472,7 @@ export function showEditTaskModal(task, onComplete) {
         </form>
       </div>
       <div class="modal-footer" style="flex-wrap:wrap;">
-        <button class="btn btn-ghost btn-sm" id="delete-edit-task-btn" style="color:var(--accent-rose); margin-right:auto;">Delete Task</button>
+        <details class="desk-menu"><summary aria-label="Task options" title="Task options">•••</summary><div><button class="btn btn-ghost btn-sm" id="delete-edit-task-btn" style="color:var(--accent-rose); margin-right:auto;">Delete Task</button></div></details>
         <button class="btn btn-secondary" id="cancel-edit-task-btn">Cancel</button>
         <button type="submit" form="edit-task-form" class="btn btn-primary" id="save-edit-task-btn">Save Changes</button>
       </div>
@@ -484,8 +483,8 @@ export function showEditTaskModal(task, onComplete) {
   dialog.querySelector('#close-edit-dialog-btn').addEventListener('click', close);
   dialog.querySelector('#cancel-edit-task-btn').addEventListener('click', close);
   dialog.querySelector('#delete-edit-task-btn').addEventListener('click', () => {
-    if (confirm(`Delete task "${task.title}"? This cannot be undone.`)) {
-      db.deleteTask(task.id);
+    if (confirm(`Delete task "${task.title}"?`)) {
+      deleteWithUndo(task,onComplete);
       window.showToast?.('Task deleted.');
       close();
       if (onComplete) onComplete();
@@ -497,11 +496,28 @@ export function showEditTaskModal(task, onComplete) {
     if (!values) return;
     // Only update the visible fields so existing task details stay intact.
     if (values.subjectId !== (task.subjectId || null)) values.topicId = null;
-    if (values.deadline !== (task.deadline || null)) values.scheduledDate = values.deadline;
+    if(task.deadline?.includes('T')&&task.deadline.slice(0,16)===values.deadline)values.deadline=task.deadline;
+    if(!values.deadline)values.deadline=values.scheduledDate||task.scheduledDate||db.getTodayDate();
+    if(values.scheduledDate===task.scheduledDate||!values.scheduledDate)delete values.scheduledDate;
+    values.subtasks=[...(task.subtasks||[]),...values.subtasks];
     db.updateTask(task.id, values);
     window.showToast?.('Task updated successfully!');
     close();
     if (onComplete) onComplete();
   });
   dialog.showModal();
+}
+
+export function deleteWithUndo(task,onComplete){
+  db.deleteTask(task.id);
+  const route=location.hash;
+  const undo=document.createElement('button');
+  undo.className='btn btn-secondary undo-delete';undo.textContent='Undo deletion · '+task.title;
+  document.body.append(undo);
+  const timeout=setTimeout(()=>undo.remove(),10000);
+  undo.onclick=()=>{
+    clearTimeout(timeout);undo.remove();
+    db.restoreTask(task);
+    if(route===location.hash)onComplete?.();
+  };
 }

@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 
 const root = path.resolve(__dirname, '..');
 const edge = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
-const seed = {
+const seed = {userProfile:{name:'Tester'},
   subjects: [
     {id:'math',code:'DE',name:'Differential Equations',color:'#8855ff'},
     {id:'circuits',code:'DC',name:'Elementary DC Circuits',color:'#8855ff'},
@@ -65,10 +65,10 @@ seed.resources = Array.from({length:40}, (_,i)=>({id:'r'+i,subjectId:'math',type
     for (const [width,height] of [[1365,768],[1024,600],[820,1180],[390,844],[320,568]]) {
       await page.setViewportSize({width,height});
       await page.goto('http://axiom.test/#subjects');
-      if(width<=900) await page.locator('[data-tab="resources"]').click();
-      const grid=page.locator('.ws-resource-compact-grid');
+      if(!await page.locator('.desk-drawer').isVisible())await page.click('[data-tool=Resources]');
+      const grid=page.locator('.desk-drawer');
       await grid.scrollIntoViewIfNeeded();
-      const metrics=await grid.evaluate(el=>{el.scrollTop=el.scrollHeight; return {scroll:el.scrollTop,overflow:el.scrollHeight-el.clientHeight,card:el.lastElementChild.getBoundingClientRect().height};});
+      const metrics=await grid.evaluate(el=>{el.scrollTop=el.scrollHeight; return {scroll:el.scrollTop,overflow:el.scrollHeight-el.clientHeight,card:el.querySelector('.ws-resource-compact-grid').lastElementChild.getBoundingClientRect().height};});
       assert(metrics.scroll>0, `${width}: resources must scroll: ${JSON.stringify(metrics)}`);
       assert(metrics.card>60, `${width}: cards must not shrink and clip`);
       await page.locator('[data-resource-id="r39"]').scrollIntoViewIfNeeded();

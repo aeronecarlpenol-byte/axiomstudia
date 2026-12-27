@@ -33,7 +33,7 @@ const root = path.resolve(__dirname, '..');
       const key = 'axiom_studia_database_v16';
       if (localStorage.getItem(key)) return;
       const first = { id: 'first', startTime: '2024-10-14T16:30:00Z', subjectId: 'math', durationMinutes: 150 };
-      localStorage.setItem(key, JSON.stringify({
+      localStorage.setItem(key, JSON.stringify({userProfile:{name:'Tester'},
         subjects: [{ id: 'math', name: 'Differential Equations', color: '#38bdf8' }, { id: 'circuits', name: 'Circuits 1', color: '#a78bfa' }],
         tasks: [],
         focusSessions: [first, { ...first, id: 'duplicate' }, {
@@ -46,7 +46,7 @@ const root = path.resolve(__dirname, '..');
     const date = key => page.locator(`[data-focus-date="${key}"]`);
     const pickHistory = async () => {
       await calendar.click();
-      await page.getByRole('combobox', { name: 'Year' }).selectOption('2024');
+      await page.getByRole('combobox', { name: 'Year', exact:true }).selectOption('2024');
       await page.getByRole('combobox', { name: 'Month' }).selectOption('9');
       assert.equal(await date('2024-10-15').locator('.focus-history-dot').count(), 1);
       assert.equal(await date('2024-10-14').locator('.focus-history-dot').count(), 0);
@@ -56,6 +56,8 @@ const root = path.resolve(__dirname, '..');
     await page.goto('http://axiom.test/');
     const logsToggle = page.getByRole('button', { name: /Study Session Logs/ });
     const logTable = page.locator('.study-logs table');
+    assert.equal(await logsToggle.getAttribute('aria-expanded'),'false');
+    await logsToggle.click();
     assert.equal(await logsToggle.getAttribute('aria-expanded'), 'true');
     assert.equal(await logTable.locator('tbody tr').count(), 4);
     await logsToggle.press('Enter');

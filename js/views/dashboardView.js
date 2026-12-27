@@ -1,3 +1,4 @@
+import { recommendations } from '../recommend.js';
 import { subjectStudyTimeMarkup } from '../subjectStudyTime.js';
 import { mountFocusHistory } from './focusHistory.js';
 /**
@@ -8,11 +9,12 @@ import { mountFocusHistory } from './focusHistory.js';
 
 import { db } from '../db.js';
 import { taskScheduledDate } from '../taskSchedule.js';
-import { CALENDAR_TYPES } from '../calendarClassification.js';
+import { agendaIsDone, CALENDAR_TYPES } from '../calendarClassification.js';
 import { formatStudyMinutes } from '../studyTime.js';
 import { timer } from '../timer.js';
 import { showCreateTaskModal, showEditTaskModal } from './tasksView.js';
 
+const escapeText=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
 export function renderDashboard(container) {
   let dbUnsubscribe = null;
   let clockInterval = null;
@@ -40,11 +42,11 @@ export function renderDashboard(container) {
     else if (hour >= 17) greeting = 'Good evening';
 
     // ── Metrics Calculation ──
-    const completedToday = allTasks.filter(t => t.status === 'completed' && (!t.completedAt || db.isSameLocalDate(t.completedAt, todayStr))).length;
+    const completedToday = allTasks.filter(t => t.status === 'completed' && t.completedAt && db.isSameLocalDate(t.completedAt, todayStr)).length;
     const activeTasks = allTasks.filter(task => task.status !== 'completed');
     const todayTasks = activeTasks.filter(task => taskScheduledDate(task) === todayStr ||
       task.deadline === todayStr || db.isSameLocalDate(task.deadline, todayStr));
-    const remainingToday = todayTasks.length;
+    const remainingToday = activeTasks.filter(t=>db.getTaskDeadlineStatus(t)==="due_today").length;
 
     const todaySessions = focusSessions.filter(fs => fs.startTime && db.isSameLocalDate(fs.startTime, todayStr));
     const todayMins = todaySessions.reduce((acc, fs) => acc + (fs.durationMinutes || 0), 0);
@@ -54,7 +56,8 @@ export function renderDashboard(container) {
     // ── Today's Priorities Sorting & Filtering ──
     const priorityWeights = { urgent: 0, high: 1, medium: 2, low: 3 };
 
-    const priorityTasks = todayTasks.map(t => {
+    const planned=new Set(todayTasks);
+    const priorityTasks = activeTasks.filter(t=>planned.has(t)||db.getTaskDeadlineStatus(t)==='overdue').map(t => {
       const deadlineStatus = db.getTaskDeadlineStatus(t);
       const subject = subjects.find(s => s.id === t.subjectId);
       return {
@@ -115,7 +118,7 @@ export function renderDashboard(container) {
     }
 
     // Add upcoming exams
-    const exams = db.getExams() || [];
+    const exams = (db.getExams() || []).filter(exam=>!agendaIsDone(exam));
     exams.forEach(ex => {
       if (ex.date) {
         const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(ex.date) ? ex.date + 'T00:00:00' : ex.date);
@@ -145,35 +148,23 @@ export function renderDashboard(container) {
       }
     });
 
-    upcomingDeadlines.sort((a, b) => Number(a.status === 'overdue') - Number(b.status === 'overdue') || a.timestamp - b.timestamp);
-    const urgentCount = upcomingDeadlines.filter(d => d.status === 'overdue' || d.status === 'due_today').length;
+    upcomingDeadlines.sort((a, b) => a.timestamp - b.timestamp);
+    const urgentCount = upcomingDeadlines.filter(d => d.status === 'overdue' || d.status === 'due_today' || d.status === 'today').length;
 
     container.innerHTML = `
       <div class="dash-command-center">
 
-        <!-- ── 1. GREETING & TELEMETRY HEADER ───────────────────────────── -->
-        <header class="dash-header">
-          <div class="dash-header-left">
-            <div class="greeting-time">${greeting}${displayName ? `, ${displayName}` : ''}</div>
-            <h1 class="greeting-text">AXIOM STUDIA</h1>
-            <div class="dash-identity-sub">
-              <span>${[profile.section, profile.major, profile.semester].filter(Boolean).map(value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char])).join(' • ') || 'Set up your profile in Settings to personalize this space.'}</span>
-            </div>
-          </div>
-
-          <div class="dash-clock-card bracket-corners">
-            <div id="dash-live-date" class="dash-clock-date">${new Date().toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'short', day: 'numeric' })}</div>
-            <div id="dash-live-clock" class="dash-clock-time">${new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</div>
-            <div class="dash-clock-badge">SYSTEM ACTIVE</div>
-          </div>
-        </header>
+        <!-- Daily recommendation -->
 
         <section class="jjk-banner" aria-label="Jujutsu Kaisen study space">
           <div class="jjk-banner-copy">
-            <span class="jjk-eyebrow">領域展開 · DOMAIN EXPANSION</span>
-            <h2>Lock in</h2>
-            <p>Click Workspace to enter your study area.</p>
-            <a class="btn btn-primary" href="#subjects">Enter your workspace <span aria-hidden="true">↗</span></a>
+            <span class="jjk-eyebrow">${greeting}${displayName ? ", "+displayName : ""}</span>
+            <h2 id="suggest-title">Workspace</h2>
+            <p id="suggest-reason"></p>
+            <div class="suggest-actions">
+              <a id="suggest-start" class="btn btn-primary" href="#subjects">Start studying</a>
+              <button id="suggest-next" class="btn btn-ghost btn-sm">Next</button>
+            </div>
           </div>
           <img class="jjk-group-art" src="assets/jjk-group.jpg" alt="Jujutsu Kaisen characters and divine dogs in a white line drawing" width="736" height="414">
           <span class="jjk-banner-number" aria-hidden="true">呪術廻戦 / 01</span>
@@ -193,11 +184,6 @@ export function renderDashboard(container) {
             <div class="dash-stat-sub">tasks remaining</div>
           </div>
 
-          <div class="dash-stat-box" title="Urgent upcoming deadlines">
-            <div class="dash-stat-label">URGENT DEADLINES</div>
-            <div class="dash-stat-val" style="color: ${urgentCount > 0 ? 'var(--accent-danger)' : 'var(--accent-cyan)'};">${urgentCount}</div>
-            <div class="dash-stat-sub">overdue or due today</div>
-          </div>
 
           <div class="dash-stat-box" title="Study time today">
             <div class="dash-stat-label">STUDY TIME TODAY</div>
@@ -212,12 +198,12 @@ export function renderDashboard(container) {
             <div class="card-header">
               <div>
                 <div class="card-title" style="display: flex; align-items: center; gap: 8px;">
-                  🎯 Today's Priorities
+                  Today's Priorities
                   <span class="dash-priority-count">${priorityTasks.length} pending</span>
                 </div>
               </div>
               <div class="dash-panel-actions">
-                <button class="btn btn-primary btn-sm" id="btn-dash-add-task">+ New Task</button>
+                <button class="btn btn-ghost btn-sm" id="btn-dash-add-task">+ New Task</button>
                 <a href="#tasks" class="btn btn-secondary btn-sm">All Tasks →</a>
               </div>
             </div>
@@ -231,17 +217,17 @@ export function renderDashboard(container) {
               </div>
             ` : `
               <div class="dash-priority-list">
-                ${priorityTasks.map(task => {
+                ${priorityTasks.slice(0,5).map(task => {
                   const dlStatus = task.deadlineStatus;
                   const isOverdue = dlStatus === 'overdue';
                   const isDueToday = dlStatus === 'due_today';
                   const isDueTomorrow = dlStatus === 'due_tomorrow';
 
                   let statusChip = '';
-                  if (isOverdue) statusChip = '<span class="task-status-chip chip-overdue">🔴 OVERDUE</span>';
-                  else if (isDueToday) statusChip = '<span class="task-status-chip chip-due-today">🟠 DUE TODAY</span>';
-                  else if (task.scheduledToday) statusChip = '<span class="task-status-chip chip-due-today">📅 PLANNED TODAY</span>';
-                  else if (isDueTomorrow) statusChip = '<span class="task-status-chip chip-due-tomorrow">🟡 TOMORROW</span>';
+                  if (isOverdue) statusChip = '<span class="task-status-chip chip-overdue">OVERDUE</span>';
+                  else if (isDueToday) statusChip = '<span class="task-status-chip chip-due-today">DUE TODAY</span>';
+                  else if (task.scheduledToday) statusChip = '<span class="task-status-chip chip-due-today">PLANNED TODAY</span>';
+                  else if (isDueTomorrow) statusChip = '<span class="task-status-chip chip-due-tomorrow">TOMORROW</span>';
                   else statusChip = taskScheduledDate(task) ? '<span class="task-status-chip chip-upcoming">SCHEDULED</span>' : '<span class="task-status-chip chip-upcoming">SCHEDULED</span>';
 
                   return `
@@ -252,7 +238,7 @@ export function renderDashboard(container) {
 
                       <div class="dash-task-main">
                         <div class="dash-task-title-row">
-                          <span class="dash-task-title" title="${task.title}">${task.title}</span>
+                          <span class="dash-task-title" title="${escapeText(task.title)}">${escapeText(task.title)}</span>
                         </div>
                         <div class="dash-task-meta-row">
                           ${task.subject ? `
@@ -261,28 +247,27 @@ export function renderDashboard(container) {
                             </span>
                           ` : ''}
                           ${statusChip}
-                          ${taskScheduledDate(task) ? `<span class="dash-task-deadline-time">Plan: ${taskScheduledDate(task)}</span>` : ''}
                           <span class="badge badge-secondary" style="font-size: 0.62rem; padding: 1px 5px;">
                             ${(task.priority || 'medium').toUpperCase()}
                           </span>
                           ${task.deadline ? `
                             <span class="dash-task-deadline-time">
-                              📅 ${new Date(task.deadline).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                              ${new Date(task.deadline.includes("T")?task.deadline:task.deadline+"T00:00:00").toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
                               ${task.deadline.includes('T') ? new Date(task.deadline).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : ''}
                             </span>
                           ` : ''}
                           ${task.estimatedDurationMinutes ? `
-                            <span class="dash-task-est">⏱ ~${task.estimatedDurationMinutes}m</span>
+                            <span class="dash-task-est">~${task.estimatedDurationMinutes}m</span>
                           ` : ''}
                         </div>
                       </div>
 
                       <div class="dash-task-actions">
                         <button class="btn btn-secondary btn-sm dash-btn-task-action" data-action="dash-study-task" data-task-id="${task.id}" data-subject-id="${task.subjectId || ''}" title="Study this task in workspace">
-                          ▶ Study
+                          Study
                         </button>
                         <button class="btn btn-ghost btn-sm dash-btn-task-action" data-action="dash-edit-task" data-task-id="${task.id}" title="Edit task details">
-                          ✏
+                          Edit
                         </button>
                       </div>
                     </div>
@@ -295,7 +280,7 @@ export function renderDashboard(container) {
           <section class="card dash-panel-deadlines" aria-label="Upcoming Deadlines">
             <div class="card-header">
               <div>
-                <div class="card-title">⏳ Upcoming Events & Deadlines</div>
+                <div class="card-title">Deadlines ${urgentCount ? `· ${urgentCount} urgent` : ""}</div>
               </div>
               <a href="#calendar" class="btn btn-secondary btn-sm">Calendar →</a>
             </div>
@@ -306,7 +291,7 @@ export function renderDashboard(container) {
               </div>
             ` : `
               <div class="dash-deadline-list">
-                ${upcomingDeadlines.map(item => {
+                ${upcomingDeadlines.slice(0,5).map(item => {
                   const isUrgent = item.status === 'overdue' || item.status === 'due_today' || item.status === 'today';
                   let label = item.status === 'scheduled' ? 'Scheduled' : 'Upcoming';
                   if (item.status === 'overdue') label = 'OVERDUE';
@@ -326,7 +311,7 @@ export function renderDashboard(container) {
                         </span>
                       </div>
                       <div class="dash-deadline-content">
-                        <div class="dash-deadline-title" title="${item.title}">${item.title}</div>
+                        <div class="dash-deadline-title" title="${escapeText(item.title)}">${escapeText(item.title)}</div>
                         <div class="dash-deadline-sub">
                           <span class="dash-deadline-tag ${item.status}">${label}</span>
                           <span class="dash-deadline-when">${formattedDate} ${formattedTime ? `· ${formattedTime}` : ''}</span>
@@ -343,7 +328,7 @@ export function renderDashboard(container) {
     <div class="analytics-charts">
       <div class="card focus-history">
         <div class="card-header">
-          <div class="card-title">📊 7-Day Focus Distribution</div>
+          <div class="card-title">7-Day Focus Distribution</div>
           <button type="button" class="btn btn-ghost btn-sm" data-focus-action="calendar" aria-label="Choose a focus history date" aria-expanded="false" aria-controls="focus-history-calendar">📅</button>
         </div>
         <div class="focus-history-modes" role="group" aria-label="Focus distribution view">
@@ -363,6 +348,30 @@ export function renderDashboard(container) {
       </div>
     `;
 
+    const picks=recommendations(subjects,activeTasks,exams,focusSessions,db.getGradingSystem(),todayStr);
+    let index=0;
+    const next=container.querySelector('#suggest-next');
+    next.hidden=!picks.length;
+    if(picks.length===1)next.textContent='Dismiss';
+    function suggest(){
+      const pick=picks[index];
+      if(!pick)return;
+      container.querySelector('#suggest-title').textContent=pick.subject.name||pick.subject.code;
+      container.querySelector('#suggest-reason').textContent=pick.reason;
+      container.querySelector('#suggest-start').onclick=()=>{
+        sessionStorage.setItem('axiom_target_subject_id',pick.subject.id);
+        if(pick.task)sessionStorage.setItem('axiom_target_task_id',pick.task.id);
+      };
+    }
+    next.onclick=()=>{
+      if(picks.length===1){
+        next.hidden=true;
+        container.querySelector('#suggest-title').textContent='Workspace';
+        container.querySelector('#suggest-reason').textContent='';
+        container.querySelector('#suggest-start').onclick=null;
+      }else {index=(index+1)%picks.length;suggest()}
+    };
+    suggest();
     stopHistory = mountFocusHistory(container.querySelector('.focus-history'));
 
     // ── EVENT LISTENERS ─────────────────────────────────────────────
@@ -397,7 +406,7 @@ export function renderDashboard(container) {
         const subId = e.currentTarget.getAttribute('data-subject-id');
         if (subId) {
           sessionStorage.setItem('axiom_target_subject_id', subId);
-          timer.setContext(subId, null, taskId);
+          sessionStorage.setItem('axiom_target_task_id',taskId);
           window.location.hash = '#subjects';
         }
       });
@@ -450,21 +459,13 @@ export function renderDashboard(container) {
       clearInterval(clockInterval);
       return;
     }
-    const liveClock = container.querySelector('#dash-live-clock');
-    const liveDate = container.querySelector('#dash-live-date');
     const cur = new Date();
-    if (liveClock) {
-      liveClock.textContent = cur.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-    }
-    if (liveDate) {
-      liveDate.textContent = cur.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'short', day: 'numeric' });
-    }
 
     if (cur.getDate() !== lastCheckedDay) {
       lastCheckedDay = cur.getDate();
       render();
     }
-  }, 1000);
+  }, 30000);
 
   // Router unmount cleanup
   return () => {

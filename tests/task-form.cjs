@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const root = path.resolve(__dirname, '..');
 const edge = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
 const seed = {
-  version: 16, userProfile: { theme: 'dark' },
+  version: 16, userProfile: { name:'Tester',theme: 'dark' },
   subjects: [{ id: 'math', code: 'MATH', name: 'Mathematics', color: '#8855ff' }],
   topics: [], tasks: [], focusSessions: [], exams: [], examWeekSchedule: [],
   holidays: [], examWeeks: [], gradeDeadlines: [], academicEvents: [],
@@ -38,10 +38,10 @@ const seed = {
       showCreateTaskModal(null, 'math');
     });
     const create = page.locator('#task-create-dialog');
-    const createLabels = ['Task Title *', 'Subject', 'Priority'];
-    const editLabels = ['Task Title *', 'Description', 'Subject', 'Deadline', 'Priority', 'Task Type'];
-    assert.deepEqual(await create.locator('label').allTextContents(), createLabels);
-    assert.equal(await create.locator('input, select, textarea').count(), 3);
+    const createLabels = ['Task Title *', 'Subject', 'Deadline'];
+    const editLabels = createLabels;
+    assert.deepEqual(await create.locator('label:visible').allTextContents(), createLabels);
+    assert.equal(await create.locator('input:visible, select:visible, textarea:visible').count(), 3);
     assert.equal(await create.locator('[placeholder]').count(), 0);
     assert.equal(await create.locator('[name="subjectId"]').inputValue(), 'math');
     await page.locator('#save-task-btn').click();
@@ -50,7 +50,7 @@ const seed = {
     await page.locator('#save-task-btn').click();
     assert.equal(await create.isVisible(), true);
     await create.locator('[name="title"]').fill('  Review circuits  ');
-    assert.equal(await create.locator('[name="deadline"]').count(), 0);
+    await create.locator('[name="deadline"]').fill('2026-11-10');
     await page.locator('#save-task-btn').click();
     assert.equal(await create.count(), 0);
     const created = await page.evaluate(async () => {
@@ -58,8 +58,8 @@ const seed = {
       return db.getTasks().find(task => task.title === 'Review circuits');
     });
     assert.equal(created.subjectId, 'math');
-    assert.equal(created.scheduledDate, null);
-    assert.equal(created.deadline, undefined);
+    assert.equal(created.scheduledDate, '2026-11-10');
+    assert.equal(created.deadline, '2026-11-10');
     assert.equal(created.taskType, 'assignment');
     assert.equal(created.priority, 'medium');
     assert.equal(created.estimatedMinutes, 45);
@@ -77,13 +77,15 @@ const seed = {
       showEditTaskModal(db.getTasks().find(task => task.id === id));
     }, { id: created.id, details });
     const edit = page.locator('#task-edit-dialog');
-    assert.deepEqual(await edit.locator('label').allTextContents(), editLabels);
-    assert.equal(await edit.locator('input, select, textarea').count(), 6);
+    assert.deepEqual(await edit.locator('label:visible').allTextContents(), editLabels);
+    assert.equal(await edit.locator('input:visible, select:visible, textarea:visible').count(), 3);
     assert.equal(await edit.locator('[placeholder]').count(), 0);
-    assert.equal(await edit.locator('[name="deadline"]').inputValue(), '');
+    assert.equal(await edit.locator('[name="deadline"]').inputValue(), '2026-11-10');
+    await edit.locator('summary').first().click();
     await edit.locator('[name="title"]').fill('Edited circuits');
     await edit.locator('[name="taskType"]').selectOption('review');
-    await edit.locator('[name="deadline"]').fill('2026-11-12T09:15');
+    await edit.locator('[name="deadline"]').fill('2026-11-12');
+    await edit.locator('[name="deadlineTime"]').fill('09:15');
     await page.locator('#save-edit-task-btn').click();
     await page.reload();
     const saved = await page.evaluate(async id => {
@@ -104,7 +106,7 @@ const seed = {
       const bounds = await create.boundingBox();
       assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width);
       assert.equal(await create.evaluate(el => el.scrollWidth <= el.clientWidth), true);
-      await page.screenshot({ path: `tests/task-form-${width}.png` });
+      await page.screenshot({ path: path.join(require("node:os").tmpdir(),`task-form-${width}.png`) });
       await page.locator('#cancel-task-btn').click();
       await page.evaluate(async id => {
         const { db } = await import('/js/db.js');
@@ -127,7 +129,7 @@ const seed = {
       return db.getTasks().find(task => task.id === id);
     }, created.id);
     assert.equal(cleared.subjectId, null);
-    assert.equal(cleared.deadline, null);
+    assert.equal(cleared.deadline, cleared.scheduledDate);
     assert.equal(cleared.topicId, null);
     assert.deepEqual(cleared.subtasks, details.subtasks);
     assert.deepEqual(errors, []);

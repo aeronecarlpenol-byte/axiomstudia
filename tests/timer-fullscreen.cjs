@@ -27,7 +27,7 @@ const root = path.resolve(__dirname, '..');
       });
       await page.goto('http://axiom.test/#subjects');
       const button = page.locator('#ws-btn-toggle-fullscreen');
-      if (width < 900) await page.locator('[data-tab="timer"]').click();
+      await page.click('#desk-time');
       await button.click();
       assert.equal(await page.locator('.ws-focus-fullscreen').count(), 1);
       assert.equal(await button.getAttribute('aria-pressed'), 'true');

@@ -12,7 +12,7 @@ const uncategorized = '__uncategorized__';
 export function renderResources(container) {
   let subjectFilter = '';
   let search = '';
-  let term = db.getAcademicPeriod().semester || '1st Semester';
+  let term = db.getAcademicPeriod().semester || '';
   const collapsed = new Set();
   const collapsedFolders = new Set();
   const playlistTitleLookups = new Set();
@@ -38,7 +38,7 @@ export function renderResources(container) {
       }).catch(() => {});
     }
     const folders = db.getResourceFolders();
-    const subjects = db.getSubjectsForPeriod({ semester: term, schoolYear: db.getAcademicPeriod().schoolYear });
+    const subjects = term ? db.getSubjectsForPeriod({ semester: term, schoolYear: db.getAcademicPeriod().schoolYear }) : db.getSubjects();
     const subjectIds = new Set(subjects.map(s => s.id));
     const groupId = resource => subjectIds.has(resource.subjectId) ? resource.subjectId : uncategorized;
     const groups = [...subjects, { id: uncategorized, name: 'Uncategorized', code: '' }];
@@ -74,7 +74,7 @@ export function renderResources(container) {
     </div>
     <div class="library-toolbar">
       <div><label class="form-label" for="resource-search">Search library</label><input id="resource-search" type="search" placeholder="Search subjects, titles, or notes\u2026" value="${escapeHtml(search)}"></div>
-      <div><label class="form-label" for="resource-term-filter">Term</label><select id="resource-term-filter"><option value="1st Semester" ${term === '1st Semester' ? 'selected' : ''}>1st Term</option><option value="2nd Semester" ${term === '2nd Semester' ? 'selected' : ''}>2nd Term</option></select></div>
+      <div><label class="form-label" for="resource-term-filter">Term</label><select id="resource-term-filter"><option value="">All terms</option><option value="1st Semester" ${term === '1st Semester' ? 'selected' : ''}>1st Term</option><option value="2nd Semester" ${term === '2nd Semester' ? 'selected' : ''}>2nd Term</option><option value="3rd Semester" ${term==='3rd Semester'?'selected':''}>3rd Term</option></select></div>
       <div><label class="form-label" for="resource-subject-filter">Subject</label><select id="resource-subject-filter"><option value="">All Subjects</option>${groups.map(s => `<option value="${escapeHtml(s.id)}" ${subjectFilter === s.id ? 'selected' : ''}>${escapeHtml(s.name)} (${resources.filter(r => groupId(r) === s.id).length})</option>`).join('')}</select></div>
     </div>
     <div id="resource-library"></div>`;
@@ -152,7 +152,7 @@ export function renderResources(container) {
     container.querySelector('#resource-search').addEventListener('input', event => { search = event.target.value; renderGroups(); });
     container.querySelector('#resource-term-filter').addEventListener('change', event => {
       term = event.target.value;
-      db.updateUserProfile({ semester: term, term: '' });
+      subjectFilter='';
       render();
     });
     container.querySelector('#resource-subject-filter').addEventListener('change', event => { subjectFilter = event.target.value; renderGroups(); });
@@ -208,7 +208,7 @@ function showAddResourceModal(onComplete, selectedSubjectId = '') {
         <button class="btn btn-ghost btn-sm" id="close-res-modal">\u2715</button>
       </div>
       <div class="modal-body">
-        <form id="resource-form">${!subjects.length ? '<p>Add a subject in Grades before adding resources.</p>' : ''}
+        <form id="resource-form">${!subjects.length ? '<p>Create a subject in Grades before adding resources.</p>' : ''}
           <div class="form-group"><label class="form-label">Resource Type</label><select name="type" id="res-type-select"><option value="link">External Link</option><option value="youtube">YouTube Video</option><option value="playlist">YouTube Playlist</option><option value="pdf">PDF File / Link</option><option value="module">Module</option><option value="notes">Notes</option><option value="drive">Google Drive</option><option value="video">Other Video</option><option value="reviewer">Reviewer</option><option value="textbook">Textbook</option><option value="reference">Reference</option><option value="other">Other Material</option></select></div>
           <div class="form-group">
             <label class="form-label">Resource Title (optional)</label>

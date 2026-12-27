@@ -88,6 +88,8 @@ export function mountDurationPicker(root, timer, onChange) {
       validate();
     };
     scroll.addEventListener('scroll', () => {
+      // Moving the picker into a closed drawer resets its scroll offset.
+      if (disposed || !scroll.getClientRects().length) return;
       const value = Math.max(0, Math.min(max, Math.round(scroll.scrollTop / rowHeight)));
       if (Number(input.value) === value && input.value !== '') return;
       input.value = String(value).padStart(2, '0');

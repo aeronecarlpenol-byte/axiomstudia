@@ -30,8 +30,9 @@ const seed = {
     const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('axiom_studia_database_v16')));
     const summary = page.locator('#gwa-summary');
     await page.goto('http://axiom.test/#grades');
+    const migrated=await saved();
     assert.match(await summary.innerText(), /Final GWA\s+85.50/i);
-    for (const term of ['Prelim', 'Midterm', 'Endterm', 'Final']) assert.match(await summary.innerText(), new RegExp(term + ' GWA'));
+    assert.doesNotMatch(await summary.innerText(),/(?:Prelim|Midterm|Endterm) GWA/i);
     await page.locator('#grades-add-subject').click();
     await page.locator('#grade-subject-form [name="name"]').fill('Physics');
     await page.locator('#grade-subject-form [name="units"]').selectOption('3');
@@ -46,6 +47,7 @@ const seed = {
     assert.match(await summary.innerText(), /Final GWA\s+90.50/i);
     await page.locator(`[data-include-subject="${physics.id}"]`).uncheck();
     assert.match(await summary.innerText(), /Final GWA\s+85.50/i);
+    await page.locator('.grade-columns input').check();
     await page.locator('[data-sub-id="math"][data-field="units"]').selectOption('');
     assert.match(await summary.innerText(), /Final GWA\s+N\/A/i);
     assert.equal((await saved()).subjects[0].units, null);
@@ -63,7 +65,7 @@ const seed = {
     await page.locator('#grades-period-form  .grade-trimester-options label').filter({ hasText: '2nd Trimester' }).click();
     assert.equal(await page.locator('[data-row-sub="math"]').count(), 1);
     await page.evaluate(() => { location.hash = '#subjects'; });
-    await page.getByText('Advanced Mathematics', { exact: true }).last().waitFor();
+    await page.locator('#ws-subject-dropdown').waitFor();
     assert.match(await page.locator('#ws-subject-dropdown option:checked').innerText(), /Advanced Mathematics/);
     assert.equal(await page.locator(`#ws-subject-dropdown option[value="${physics.id}"]`).count(), 0);
     await page.evaluate(() => { location.hash = '#grades'; });
@@ -71,13 +73,13 @@ const seed = {
     await page.reload();
     await page.locator('[data-row-sub="math"]').waitFor();
     state = await saved();
-    for (const field of ['tasks', 'resources', 'focusSessions']) assert.deepEqual(state[field], seed[field]);
+    for (const field of ['tasks', 'resources', 'focusSessions']) assert.deepEqual(state[field], migrated[field]);
     assert.equal(state.subjects.length, 2);
     assert.deepEqual(errors, []);
-    await page.screenshot({ path: path.join(root, 'tmp/shared-subjects-desktop.png'), fullPage: true });
+    await page.screenshot({ path: path.join(require('node:os').tmpdir(), 'shared-subjects-desktop.png'), fullPage: true });
     await page.setViewportSize({ width: 390, height: 844 });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'Mobile page must not overflow horizontally');
-    await page.screenshot({ path: path.join(root, 'tmp/shared-subjects-mobile.png'), fullPage: true });
+    await page.screenshot({ path: path.join(require('node:os').tmpdir(), 'shared-subjects-mobile.png'), fullPage: true });
     console.log('Browser passed: create, auto-workspace, grades, GWA, exclusion, missing units, rename, period edit/filter, reload, linked records, and no page errors.');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exit(1); });

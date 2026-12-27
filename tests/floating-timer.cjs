@@ -51,21 +51,27 @@ const seed = {
   }, seed);
   try {
     await page.goto('http://axiom.test/#subjects');
-    await page.locator('#ws-btn-float-timer').waitFor();
+    page.setDefaultTimeout(6000);
+    if(!await page.locator('#ws-panel-resources').isVisible())await page.click('[data-tool=Resources]');
     await page.locator('.ws-resource-card[data-resource-id="gizmo"]').click();
+    if(!await page.locator('#ws-panel-timer').isVisible())await page.click('#desk-time');
     await page.locator('#ws-btn-float-timer').click();
     await page.locator('#ws-floating-indicator').waitFor({ state: 'visible' });
     assert.equal(await page.locator('#ws-panel-timer').evaluate(element => element.classList.contains('is-floating')), true);
     assert.equal(await page.locator('#ws-subject-dropdown').isDisabled(), true);
+    await page.keyboard.press('Escape');
     const viewer = page.locator('#ws-pdf-viewer-section');
+    if(!await viewer.locator('[data-viewer-controls]').evaluate(d=>d.open))await viewer.locator('[data-viewer-controls] summary').click();
     await viewer.locator('[data-viewer-fullscreen]').click();
+    if(!await viewer.locator('[data-viewer-controls]').evaluate(d=>d.open))await viewer.locator('[data-viewer-controls] summary').click();
     await viewer.locator('[data-viewer-resources]').click();
     assert.equal(await viewer.locator('[data-viewer-resource="notes"]').isDisabled(), true);
     await viewer.focus();
     await page.keyboard.press('ArrowRight');
     assert.equal(await page.locator('.ws-resource-card.is-active').getAttribute('data-resource-id'), 'gizmo');
+    if(!await viewer.locator('[data-viewer-controls]').evaluate(d=>d.open))await viewer.locator('[data-viewer-controls] summary').click();
     await viewer.locator('[data-viewer-fullscreen]').click();
-    await viewer.locator('[data-viewer-resources]').click();
+    await page.keyboard.press('Escape');
     assert.equal(await page.evaluate(() => window.__testPip.document.body.textContent.includes('Mathematics')), true);
     assert.equal(await page.evaluate(() => window.__testPip.document.body.textContent.includes('Resources')), false);
     assert.equal(await page.evaluate(() => window._axiomTimer.timer.state), 'idle');
@@ -77,6 +83,7 @@ const seed = {
     assert.equal(await page.evaluate(() => window._axiomTimer.timer.state), 'paused');
     await page.evaluate(() => window.__testPip.close());
     await page.locator('#ws-floating-indicator').waitFor({ state: 'hidden' });
+    if(!await page.locator('#ws-panel-timer').isVisible())await page.click('#desk-time');
     await page.locator('#ws-btn-float-timer').click();
     await page.locator('#ws-floating-indicator').waitFor({ state: 'visible' });
     assert.equal(await page.evaluate(() => window._axiomTimer.timer.state), 'paused');
@@ -84,6 +91,7 @@ const seed = {
     assert.ok(Math.abs(afterPause - paused) < 0.05);
     await page.evaluate(() => window.__testPip.document.querySelector('#floating-pause').click());
     await page.waitForTimeout(550);
+    if(!await page.locator('#ws-panel-resources').isVisible())await page.click('[data-tool=Resources]');
     await page.locator('.ws-resource-card[data-resource-id="notes"]').click({ force: true });
     assert.equal(await page.locator('.ws-resource-card.is-active').getAttribute('data-resource-id'), 'gizmo');
     await page.evaluate(() => window.__testPip.document.querySelector('#floating-end').click());
@@ -93,8 +101,10 @@ const seed = {
     assert.equal(saved[0].subjectId, 'math');
     assert.ok(saved[0].durationSeconds > 1.4 && saved[0].durationSeconds < 2.5);
     assert.equal(await page.evaluate(() => window._axiomTimer.timer.state), 'idle');
+    if(!await page.locator('#ws-panel-resources').isVisible())await page.click('[data-tool=Resources]');
     await page.locator('.ws-resource-card[data-resource-id="notes"]').click();
     assert.equal(await page.locator('.ws-resource-card.is-active').getAttribute('data-resource-id'), 'notes');
+    if(!await page.locator('#ws-panel-timer').isVisible())await page.click('#desk-time');
     await page.locator('#ws-btn-float-timer').click();
     await page.locator('#ws-floating-indicator').waitFor({ state: 'visible' });
     await page.evaluate(() => window.__testPip.document.querySelector('#floating-pause').click());
@@ -102,14 +112,18 @@ const seed = {
     await page.locator('#ws-floating-indicator').waitFor({ state: 'hidden' });
     assert.equal(await page.evaluate(() => window._axiomTimer.timer.state), 'running');
     const started = await page.evaluate(() => window._axiomTimer.timer.startTime);
+    if(!await page.locator('#ws-panel-timer').isVisible())await page.click('#desk-time');
     await page.locator('#ws-btn-float-timer').click();
     await page.locator('#ws-floating-indicator').waitFor({ state: 'visible' });
     assert.equal(await page.evaluate(() => window._axiomTimer.timer.state), 'running');
     assert.equal(await page.evaluate(() => window._axiomTimer.timer.startTime), started);
     await page.evaluate(() => window.__testPip.close());
     await page.locator('#ws-floating-indicator').waitFor({ state: 'hidden' });
-    assert.equal((await page.evaluate(() => JSON.parse(localStorage.getItem('axiom_studia_database_v16')).focusSessions)).length, 1);
+    const sessions = await page.evaluate(() => JSON.parse(localStorage.getItem('axiom_studia_database_v16')).focusSessions);
+    assert.equal(sessions.filter(s=>!s.inProgress).length,1);
+    assert.deepEqual(sessions.filter(s=>s.inProgress).map(s=>s.startTime),[started]);
     await page.evaluate(() => window._axiomTimer.timer.reset());
+    if(!await page.locator('#ws-panel-timer').isVisible())await page.click('#desk-time');
     await page.locator('#ws-btn-float-timer').click();
     await page.locator('#ws-floating-indicator').waitFor({ state: 'visible' });
     await page.evaluate(() => {

@@ -82,7 +82,7 @@ export function mountYouTubeViewer(element, resource, onError, controls = {}) {
   let player = null;
   let interval = null;
   let disposed = false;
-  let ready = false;
+  let ready = false, pendingSeek=null;
   let failed = false;
   let readyTimeout = null;
   let playlistPoll = null;
@@ -236,6 +236,7 @@ export function mountYouTubeViewer(element, resource, onError, controls = {}) {
         onReady: () => {
           if (disposed || failed) return;
           ready = true;
+          if(pendingSeek!==null)player?.seekTo?.(pendingSeek,true);
           clearTimeout(loadTimeout);
           clearTimeout(readyTimeout);
           updateControls();
@@ -277,7 +278,7 @@ export function mountYouTubeViewer(element, resource, onError, controls = {}) {
     // A failed iframe load has its own bounded timeout and helpful error above.
     showPlaylistMessage('The video list is unavailable here. Use the playlist menu in YouTube to browse videos.');
   });
-  return () => {
+  const dispose = () => {
     disposed = true;
     clearInterval(interval);
     clearInterval(playlistPoll);
@@ -291,4 +292,7 @@ export function mountYouTubeViewer(element, resource, onError, controls = {}) {
     savePosition(true);
     try { player?.destroy(); } catch (_) {}
   };
+  dispose.position=()=>Math.floor(player?.getCurrentTime?.()||0);
+  dispose.seek=seconds=>ready?player?.seekTo?.(seconds,true):(pendingSeek=seconds);
+  return dispose;
 }

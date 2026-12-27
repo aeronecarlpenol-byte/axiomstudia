@@ -35,6 +35,7 @@ const seed = {
   });
   await page.addInitScript(data => {
     if (window !== window.top) return;
+    if(window.top!==window)return;
     if (!localStorage.getItem('axiom_studia_database_v16')) localStorage.setItem('axiom_studia_database_v16', JSON.stringify(data));
     localStorage.setItem('axiom_studia_fresh_start_v1', 'done');
     window.YT = {
@@ -45,6 +46,7 @@ const seed = {
           element.innerHTML = '<span>Player ready</span>';
           setTimeout(() => options.events.onReady(), 0);
         }
+        getPlaylist(){ return ['dQw4w9WgXcQ']; }
         getCurrentTime() { return 1125; }
         destroy() {}
       }
@@ -61,31 +63,34 @@ const seed = {
     };
   }, seed);
   try {
+    page.setDefaultTimeout(6000);
     await page.goto('https://axiom.test/#subjects');
     await page.locator('#ws-resource-picker').waitFor({ state: 'visible' });
     await page.locator('#ws-btn-start-pause').click();
+    assert.equal(await page.evaluate(()=>window._axiomTimer.timer.state),'running');
     await page.evaluate(() => localStorage.setItem('axiom_pdf_bookmarks', '{"saved.pdf":[3]}'));
     const before = await page.evaluate(() => {
       const data = JSON.parse(localStorage.getItem('axiom_studia_database_v16'));
       return { tasks: data.tasks, focusSessions: data.focusSessions };
     });
+    await page.click('.desk-empty button:last-child');
     await page.locator('#ws-choose-pdf').click();
     await page.locator('#ws-resource-pdf-input').setInputFiles({ name: 'module.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF') });
     await page.locator('#ws-pdf-page-num').waitFor();
     await page.locator('#ws-pdf-next-btn').click();
     assert.equal(await page.locator('#ws-pdf-page-num').inputValue(), '2');
-    await page.locator('.resource-more summary').click();
+    await page.locator('[data-viewer-controls] summary').click();
     await page.locator('#ws-change-resource').click();
     await page.locator('#ws-resource-cancel').click();
     assert.equal(await page.locator('#ws-pdf-page-num').inputValue(), '2');
-    await page.locator('.resource-more summary').click();
+    await page.locator('[data-viewer-controls] summary').click();
     await page.locator('#ws-change-resource').click();
     await page.locator('#ws-choose-link').click();
     await page.locator('#ws-link-url').fill('https://youtube.com.evil.test/watch?v=dQw4w9WgXcQ');
     await page.locator('#ws-link-form button[type="submit"]').click();
     await page.locator('#ws-web-frame').waitFor();
     assert.match(await page.locator('#ws-web-external').getAttribute('href'), /youtube\.com\.evil\.test/);
-    await page.locator('.resource-more summary').click();
+    await page.locator('[data-viewer-controls] summary').click();
     await page.locator('#ws-change-resource').click();
     await page.locator('#ws-choose-link').click();
     for (const url of ['https://youtube.com/watch?v=dQw4w9WgXcQ', 'https://youtu.be/dQw4w9WgXcQ', 'https://youtube.com/shorts/dQw4w9WgXcQ', 'https://youtube.com/live/dQw4w9WgXcQ', 'https://youtube.com/embed/dQw4w9WgXcQ', 'youtu.be/dQw4w9WgXcQ']) {
@@ -94,14 +99,14 @@ const seed = {
       await page.locator('#ws-youtube-player').waitFor();
       assert.equal(await page.evaluate(() => window.__videoOptions.videoId), 'dQw4w9WgXcQ');
       assert.equal(await page.evaluate(() => window._axiomTimer.timer.state), 'running');
-      await page.locator('.resource-more summary').click();
+      await page.locator('[data-viewer-controls] summary').click();
     await page.locator('#ws-change-resource').click();
       await page.locator('#ws-choose-link').click();
     }
     await page.locator('#ws-resource-cancel').click();
     await page.evaluate(() => window.__videoOptions.events.onError({ data: 101 }));
     await page.locator('#ws-video-error').getByText('does not allow embedding', { exact: false }).waitFor();
-    await page.locator('.resource-more summary').click();
+    await page.locator('[data-viewer-controls] summary').click();
     await page.locator('#ws-change-resource').click();
     await page.locator('#ws-resource-pdf-input').setInputFiles({ name: 'new-module.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.5\n%%EOF') });
     await page.locator('#ws-pdf-page-num').waitFor();
@@ -109,7 +114,12 @@ const seed = {
       const data = JSON.parse(localStorage.getItem('axiom_studia_database_v16'));
       return { tasks: data.tasks, focusSessions: data.focusSessions };
     });
-    assert.deepEqual(after, before);
+    assert.deepEqual(after.tasks,before.tasks);
+    const history=data=>data.focusSessions.filter(session=>!session.inProgress);
+    assert.deepEqual(history(after),history(before));
+    const active=data=>data.focusSessions.filter(session=>session.inProgress);
+    assert.deepEqual(active(after).map(s=>s.id),active(before).map(s=>s.id));
+    assert.ok(active(after)[0].durationSeconds>=active(before)[0].durationSeconds);
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('axiom_studia_database_v16')).resources);
     assert.ok(saved.some(resource => resource.id === 'pdf-1'));
     assert.ok(saved.some(resource => resource.id === 'video-1'));
@@ -117,6 +127,7 @@ const seed = {
     assert.ok(saved.some(resource => resource.type === 'website' && resource.url === 'https://youtube.com.evil.test/watch?v=dQw4w9WgXcQ'));
     assert.equal(await page.evaluate(() => localStorage.getItem('axiom_pdf_bookmarks')), '{"saved.pdf":[3]}');
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('axiom_studia_database_v16')).pdfProgress['module.pdf'].page), 2);
+    await page.click('[data-tool=Resources]');
     await page.locator('#btn-add-resource').click();
     const picker = page.locator('#ws-resource-picker');
     const form = picker.locator('#ws-link-form');
@@ -125,7 +136,8 @@ const seed = {
     assert.equal(await form.locator('[name="title"]').isVisible(), false);
     await picker.locator('#ws-choose-pdf').click();
     await picker.locator('#ws-resource-pdf-input').setInputFiles({ name: 'module-from-picker.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7\n%%EOF') });
-    await page.locator('.ws-pdf-filename[title="module-from-picker.pdf"]').waitFor();
+    await page.locator('.desk-title[title="module-from-picker.pdf"]').waitFor();
+    await page.click('[data-tool=Resources]');
     await page.locator('#btn-add-resource').click();
     await picker.locator('#ws-choose-link').click();
     const playlist = 'https://www.youtube.com/playlist?list=PL1234567890_abc';
@@ -133,11 +145,12 @@ const seed = {
     await form.locator('[name="title"]').fill('Circuits lectures');
     assert.match(await picker.locator('#ws-link-type').innerText(), /YouTube Playlist/);
     await form.locator('button[type="submit"]').click();
-    await page.locator('#ws-playlist-next').waitFor();
+    await page.click('[data-video-nav-toggle]');
+    await page.locator('#ws-youtube-playlist').waitFor();
     const savedPlaylist = await page.evaluate(() => JSON.parse(localStorage.getItem('axiom_studia_database_v16')).resources.find(r => r.type === 'youtube_playlist'));
     assert.equal(savedPlaylist.url, playlist);
     assert.equal(savedPlaylist.title, 'Circuits lectures');
-    await page.locator('.resource-more summary').click();
+    await page.locator('[data-viewer-controls] summary').click();
     await page.locator('#ws-change-resource').click();
     await page.locator('#ws-choose-link').click();
     await page.locator('#ws-link-url').fill('https://m.youtube.com/watch?v=aqz-KE-bpKQ');
@@ -145,20 +158,24 @@ const seed = {
     await page.locator('#ws-youtube-player').waitFor();
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('axiom_studia_database_v16')).resources.find(r => r.videoId === 'aqz-KE-bpKQ').type), 'youtube_video');
     const originalPdf = page.locator('[data-resource-id="pdf-1"] [data-open-resource]');
+    await page.click('[data-tool=Resources]');
     await originalPdf.click();
     await page.locator('.ws-pdf-filename[title="Saved module"]').waitFor({ state: 'attached' });
+    await page.click('#ws-pdf-topbar .desk-menu summary');
     await page.locator('#ws-pdf-close-btn').click();
     await page.locator('#ws-resource-picker').waitFor({ state: 'visible' });
     await page.setViewportSize({ width: 390, height: 844 });
+    await page.click(".desk-empty button:last-child");
     await page.locator('#ws-choose-link').click();
     assert.equal(await page.locator('body').evaluate(el => el.scrollWidth <= window.innerWidth), true);
     await page.locator('#ws-link-form button[type="submit"]').scrollIntoViewIfNeeded();
     await page.locator('#ws-link-url').fill('https://youtu.be/dQw4w9WgXcQ');
     await page.locator('#ws-link-form button[type="submit"]').click();
     await page.locator('#ws-youtube-player').waitFor();
-    await page.locator('.ws-mobile-tab[data-tab="tasks"]').click();
-    await page.locator('#ws-panel-tasks').getByText('Review chapter one', { exact: true }).waitFor();
-    await page.locator('.resource-more summary').click();
+    await page.locator('[data-tool="Tasks"]').click();
+    await page.locator('#desk-tasks').getByText('Review chapter one', { exact: false }).waitFor();
+    await page.keyboard.press('Escape');
+    await page.locator('[data-viewer-controls] summary').click();
     await page.locator('#ws-change-resource').click();
     await page.locator('#ws-choose-link').click();
     await page.locator('#ws-link-form button[type="submit"]').scrollIntoViewIfNeeded();
@@ -180,10 +197,13 @@ const seed = {
     await page.locator('#ws-study-image').waitFor({ state: 'visible' });
     assert.equal(await page.locator('#ws-study-image').evaluate(image => image.naturalWidth), 1);
     const viewer = page.locator('#ws-pdf-viewer-section');
+    const controls=async()=>{if(!await viewer.locator('[data-viewer-controls]').evaluate(d=>d.open))await viewer.locator('[data-viewer-controls] summary').click()};
+    await controls();
     await viewer.locator('[data-viewer-fullscreen]').click();
     assert.equal(await viewer.evaluate(el => el.classList.contains('resource-fullscreen')), true);
     await viewer.locator('[data-image-zoom="1"]').click();
     const zoomedImage = await page.locator('#ws-study-image').evaluate(el => el.style.transform);
+    await controls();
     await viewer.locator('[data-viewer-resources]').click();
     await viewer.locator('[data-viewer-resource="pdf-1"]').click();
     await page.locator('.ws-pdf-filename[title="Saved module"]').waitFor({ state: 'attached' });
@@ -193,18 +213,22 @@ const seed = {
     if (process.env.AXIOM_VIEWER_SCREENSHOT) await page.screenshot({ path: process.env.AXIOM_VIEWER_SCREENSHOT });
     await page.locator('#ws-pdf-timer-toggle').click();
     assert.equal(await viewer.evaluate(el => el.classList.contains('resource-fullscreen')), true);
+    await controls();
     await viewer.locator('[data-viewer-resources]').click();
     await viewer.locator('[data-viewer-resource="video-1"]').click();
     await page.locator('#ws-youtube-player').waitFor();
     assert.equal(await viewer.evaluate(el => el.classList.contains('resource-fullscreen')), true);
+    await controls();
     await viewer.locator('[data-viewer-resources]').click();
     const imageResource = await page.evaluate(() => JSON.parse(localStorage.getItem('axiom_studia_database_v16')).resources.find(r => r.type === 'image').id);
     await viewer.locator('[data-viewer-resource="' + imageResource + '"]').click();
     await page.locator('#ws-study-image').waitFor({ state: 'visible' });
     assert.equal(await page.locator('#ws-study-image').evaluate(el => el.style.transform), zoomedImage);
+    await controls();
     await viewer.locator('[data-viewer-prev]').click();
     await page.locator('#ws-youtube-player').waitFor();
     assert.equal(await viewer.evaluate(el => el.classList.contains('resource-fullscreen')), true);
+    await controls();
     await viewer.locator('[data-viewer-next]').click();
     await page.locator('#ws-study-image').waitFor({ state: 'visible' });
     assert.equal(await page.locator('#ws-study-image').evaluate(el => el.style.transform), zoomedImage);

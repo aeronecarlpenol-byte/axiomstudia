@@ -33,7 +33,12 @@ const seed = {
     }, { seed, key });
     const saved = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)), key);
     await page.goto('https://axiom.test/#exams?exam=saved-exam');
-    await page.locator('#calendar-exams').waitFor();
+    page.setDefaultTimeout(6000);
+    const findEvent=async query=>{
+      await page.keyboard.press('Control+k');
+      await page.fill('.palette input',query);
+    };
+    await page.locator('.calendar-selected-day').waitFor();
     assert.match(page.url(), /#calendar\?exam=saved-exam&view=exams/);
     assert.equal(await page.locator('#main-content').getAttribute('data-route'), 'calendar');
     assert.equal(await page.locator('a[href="#exams"]').count(), 0);
@@ -42,14 +47,15 @@ const seed = {
     assert.match(await page.locator('.calendar-selected-day').innerText(), /Circuits final/);
     assert.match(await page.locator('.calendar-selected-day').innerText(), /Holiday/);
     assert.match(await page.locator('.calendar-selected-day').innerText(), /Finals/);
-    await page.locator('#calendar-exam-search').fill('electrical');
-    assert.equal(await page.locator('.calendar-exam-row').count(), 1);
-    await page.locator('#calendar-exam-list [data-edit-exam="saved-exam"]').click();
+    await findEvent('electrical');
+    assert.equal(await page.locator('.palette button').filter({hasText:'Event ·'}).count(), 1);
+    await page.locator('.palette button').filter({hasText:'Event ·'}).click();
     await page.locator('#exam-title').fill('Updated circuits final');
     await page.locator('#calendar-exam-form button[type="submit"]').click();
     assert.deepEqual((await saved()).exams.find(e => e.id === exam.id), { ...exam, eventType: 'exam', title: 'Updated circuits final' });
+    await page.goto("https://axiom.test/#calendar?exam=saved-exam");
     await page.reload();
-    assert.match(await page.locator('#calendar-exam-list').innerText(), /Updated circuits final/);
+    assert.match(await page.locator('.calendar-selected-day').innerText(), /Updated circuits final/);
     await page.locator('#calendar-add-exam').click();
     await page.locator('#exam-title').fill('   ');
     await page.locator('#calendar-exam-form button[type="submit"]').click();
@@ -65,17 +71,17 @@ const seed = {
     let added = (await saved()).exams.find(e => e.title === 'Signals midterm');
     assert.equal(added.date, '2027-06-15');
     assert.match(await page.locator('.calendar-selected-day').innerText(), /Signals midterm/);
-    await page.locator(`#calendar-exam-list [data-edit-exam="${added.id}"]`).click();
+    await page.locator(`.calendar-selected-day [data-edit-exam="${added.id}"]`).click();
     await page.locator('#exam-date').fill('2027-07-21');
     await page.locator('#calendar-exam-form button[type="submit"]').click();
     assert.equal((await saved()).exams.find(e => e.id === added.id).date, '2027-07-21');
-    await page.locator('#calendar-exam-search').fill('Unscheduled');
-    await page.locator('#calendar-exam-list [data-edit-exam="undated"]').click();
+    await findEvent('Unscheduled');
+    await page.locator('.palette button').filter({hasText:'Unscheduled'}).click();
     assert.equal(await page.locator('#exam-subject').inputValue(), 'missing');
     await page.getByRole('button', { name: 'Cancel', exact: true }).click();
     assert.deepEqual((await saved()).exams.find(e => e.id === 'undated'), seed.exams[1]);
-    await page.locator('#calendar-exam-search').fill('Signals');
-    await page.locator(`#calendar-exam-list [data-edit-exam="${added.id}"]`).click();
+    await findEvent('Signals');
+    await page.locator('.palette button').filter({hasText:'Signals'}).click();
     page.once('dialog', dialog => dialog.dismiss());
     await page.locator('#calendar-delete-exam').click();
     assert.equal((await saved()).exams.length, 3);
@@ -84,8 +90,7 @@ const seed = {
     assert.equal((await saved()).exams.length, 2);
     assert.deepEqual((await saved()).tasks, [{ ...seed.tasks[0], scheduledDate: '2027-02-18' }]);
     for (const field of ['examWeeks', 'examWeekSchedule', 'holidays']) assert.deepEqual((await saved())[field], seed[field]);
-    await page.locator('#calendar-exam-search').fill('circuits');
-    await page.locator('#calendar-exam-list a').click();
+    await page.goto('https://axiom.test/#calendar?exam=saved-exam');
     assert.match(await page.locator('.calendar-selected-day').innerText(), /Updated circuits final/);
     for (const width of [1365, 768, 390, 320]) {
       await page.setViewportSize({ width, height: 950 });
@@ -114,7 +119,6 @@ const seed = {
     let quiz = (await saved()).exams.find(event => event.title === 'Weekly Quiz');
     assert.equal(quiz.eventType, 'quiz');
     assert.equal((await saved()).tasks.some(task => task.id === quiz.id), false);
-    await page.locator('#calendar-exam-search').fill('Weekly');
     await page.locator('[data-edit-exam="' + quiz.id + '"]').last().click();
     await page.locator('[name="eventType"]').selectOption('assignment');
     await page.locator('#calendar-exam-form button[type="submit"]').click();

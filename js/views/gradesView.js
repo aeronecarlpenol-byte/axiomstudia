@@ -292,22 +292,12 @@ export function renderGrades(container) {
           <label class="form-group" style="min-width:0">Selected school year<input style="min-width:0;width:100%" name="schoolYear" placeholder="2026–2027" value="${escapeAcademic(db.getAcademicPeriod().schoolYear)}"></label>
         </div></form>
         ${!subjects.length ? '<p>No subjects in this academic period. Add a subject or select another period.</p>' : ''}
-        
-        <!-- Welcome Header Bar -->
-        <div style="display:flex; align-items:center; flex-wrap:wrap; gap:var(--space-2); padding: 6px 12px; background:var(--bg-surface); border:1px solid var(--border-card); border-radius:2px;">
-          <div style="font-family:var(--font-mono); font-size:0.86rem; font-weight:700; color:var(--text-primary); letter-spacing:0.04em;">
-            Welcome, <span style="color:var(--text-primary);">${escapeAcademic(profile.name || 'Student')}</span>
-          </div>
-        </div>
 
-
-        <!-- Course details and GWA above the grades table -->
         <div style="background: var(--bg-card); border:1px solid var(--border-card); border-radius:3px; overflow:hidden; box-shadow:0 4px 20px rgba(0,0,0,0.5);">
 
 
-          <!-- Box Body Grid -->
           <div style="padding:12px 18px; display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap:10px 24px; font-size:0.83rem;">
-            <!-- Row 1 -->
+            <details class="course-details"><summary>Course details</summary>
             <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px dashed var(--border-subtle); padding-bottom:5px;">
               <span style="font-weight:700; color:var(--text-primary); font-family:var(--font-mono); text-transform:uppercase; font-size:0.75rem; letter-spacing:0.04em;">SCHOOL YEAR</span>
               <span style="font-family:var(--font-mono); font-weight:700; color:var(--accent-cyan); text-decoration:underline;" data-academic-school-year>${escapeAcademic(db.getAcademicPeriod().schoolYear) || '—'}</span>
@@ -326,13 +316,14 @@ export function renderGrades(container) {
               <span style="font-weight:700; color:var(--text-primary); font-family:var(--font-mono); text-transform:uppercase; font-size:0.75rem; letter-spacing:0.04em;">Course Description</span>
               <span style="font-weight:600; color:var(--text-primary); text-decoration:underline; font-size:0.78rem;">${escapeAcademic(profile.major || '—')}</span>
             </div>
+            </details>
             <div id="gwa-summary" aria-live="polite">${summaryMarkup()}</div>
           </div>
         </div>
 
-        <!-- Academic Grades Table -->
+        <label class="grade-columns"><input type="checkbox"> Show faculty, units and section</label>
         <div style="border:1px solid var(--border-card); border-radius:3px; overflow-x:auto; box-shadow:0 6px 25px rgba(0,0,0,0.6); background:var(--bg-card);">
-          <table style="width:100%; border-collapse:collapse; min-width:940px; font-size:0.8rem; text-align:left;">
+          <table class="grade-records" style="width:100%; border-collapse:collapse; min-width:940px; font-size:0.8rem; text-align:left;">
             <thead>
               <tr style="background: var(--bg-card); color:var(--text-primary); font-family:var(--font-mono); font-size:0.74rem; letter-spacing:0.05em; text-transform:uppercase;">
                 <th style="padding:10px 8px; text-align:center; width:36px; border-right:1px solid var(--border-subtle);">#</th>
@@ -489,6 +480,7 @@ export function renderGrades(container) {
                       <a class="grade-status-button" href="#grade-planner?subject=${encodeURIComponent(s.id)}" data-status-for="${s.id}" aria-label="Open grade goal planner for ${escapeAcademic(s.code || s.name || 'Subject')}" title="Open grade goal planner">
                         <span style="color:${info.statusColor};">${info.statusStr}</span>
                       </a>
+                      <small class="grade-goal">Target ${escapeAcademic(s.targetGrade||PASS)}</small>
                     </td>
                   </tr>
                 `;

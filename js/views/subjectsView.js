@@ -1,27 +1,14 @@
 import { showRenameResourceModal } from './renameResource.js';
 import { mountResourceNavigation } from '../resourceViewer.js';
-/**
- * Axiom Studia — Subject Workspace
- * Compact, unified single-page command center for studying a specific subject.
- *
- * Structure:
- * 1. Subject Header: Name, code, instructor, short description
- * 2. Focus: Standalone compact timer with session tracking and study-time totals
- * 3. Topic Outline: Editable subject-specific notes and outline importer
- * 4. Resources: Compact shelf supporting modules, PDFs, drive links, videos, reviewers, etc.
- * 5. PDF Viewer: Embedded PDF.js viewer with file upload, page navigation, and zoom controls
- *
- * Note: Grades are maintained in their own dedicated #grades section.
- */
+/** Subject and viewer lifecycle. The desk and notebook own their UI listeners. */
 
 import { db } from '../db.js';
-import { getQuoteForDate } from '../dailyQuotes.js';
 import { timer } from '../timer.js';
 import { floatingTimer } from '../floatingTimer.js';
-import { formatStudyMinutes } from '../studyTime.js';
 import { durationPickerMarkup, mountDurationPicker } from '../durationPicker.js';
 import { JustStartEngine } from '../just-start.js';
-import { parseTopicOutline } from '../topicOutline.js';
+import { mountNotebook } from './notebook.js';
+import { mountDesk } from './desk.js';
 import { savePdfToStorage, getPdfFromStorage, deletePdfFromStorage } from '../pdfStorage.js';
 import { parseYouTubeUrl, parseYouTubeResource, mountYouTubeViewer } from '../youtube.js';
 import { resolveResourceName } from '../resourceMetadata.js';
@@ -52,7 +39,7 @@ let pdfViewerState = {
 let pdfKeyHandler = null;
 let pdfKeyUpHandler = null;
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const renderOutlineHtml = nodes => nodes.map(n => { const title=`${n.numbering ? `${n.numbering}. ` : ''}${escapeHtml(n.text)}`; if(n.kind==='heading') return `<h2>${title}</h2>${n.children.length?`<ul>${renderOutlineHtml(n.children)}</ul>`:''}`; if(n.kind==='paragraph') return `<p>${title}</p>`; return `<li>${title}${n.children.length?`<ul>${renderOutlineHtml(n.children)}</ul>`:''}</li>`; }).join('');
+
 const formatVideoTime = seconds => {
   const n = Math.max(0, Math.floor(Number(seconds) || 0));
   return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
@@ -90,25 +77,27 @@ export function renderSubjects(container) {
   let durationPicker = null;
   let viewerFullscreen = false;
   let videoNavigationHidden = true;
-  let activeWorkspaceTab = 'study';
   let disposeNavigation = null;
   const imageStates = new Map();
   let pdfTimerVisible = false;
 
   // Per-render Focus cockpit state (reset when switching subjects)
   let isFullscreen = false;
-  let showMotivation = true;
-  let currentQuote = getQuoteForDate().quote;
 
   let mouseMoveHandler = null;
   let mouseUpHandler = null;
   let thumbObserver = null;
-  let sidebarKeyHandler = null;
   let timerFullscreenKeyHandler = null;
   let dividerMouseMoveHandler = null;
   let dividerMouseUpHandler = null;
 
+  let disposeNotebook, desk;
+  const deskState = {};
   function cleanup() {
+    disposeNotebook?.();
+    disposeNotebook=null;
+    desk?.destroy();
+    desk=null;
     durationPicker?.destroy();
     durationPicker = null;
     viewGeneration++;
@@ -134,10 +123,7 @@ export function renderSubjects(container) {
       window.removeEventListener('mouseup', dividerMouseUpHandler);
       dividerMouseUpHandler = null;
     }
-    if (sidebarKeyHandler) {
-      document.removeEventListener('keydown', sidebarKeyHandler);
-      sidebarKeyHandler = null;
-    }
+
     if (timerFullscreenKeyHandler) {
       document.removeEventListener('keydown', timerFullscreenKeyHandler);
       timerFullscreenKeyHandler = null;
@@ -180,10 +166,8 @@ export function renderSubjects(container) {
     cleanup();
     document.body.classList.add('ws-reader-active');
 
-    // Reset focus cockpit state on subject switch
+    // Reset timer fullscreen on subject switch
     isFullscreen = false;
-    showMotivation = true;
-    currentQuote = getQuoteForDate().quote;
 
     const targetSub = sessionStorage.getItem('axiom_target_subject_id');
     const target = targetSub ? db.getSubjectById(targetSub) : null;
@@ -214,29 +198,11 @@ export function renderSubjects(container) {
       });
     }
 
-    // Empty state
-    if (!currentSubject.id) {
-      container.innerHTML = `
-        <div class="ws-container">
-          <div class="tasks-toolbar">
-            <div>
-              <h2>Workspace</h2>
-            </div>
-            <div>
-              <button class="btn btn-primary" id="ws-add-subject">Add Subject</button>
-            </div>
-          </div>
-          <div class="ws-no-subject"><div class="ws-no-subject-icon">📚</div><h3>General Workspace</h3><p>Start studying now, or add a subject when you are ready.</p><a href="#grades" class="btn btn-secondary">Manage subjects and terms</a></div>
-        </div>
-      `;
-      container.querySelector('#ws-add-subject').addEventListener('click', addSubject);
-    }
-
     // Per-subject data
     const subjectTopics = db.getTopics(currentSubject.id);
 
     const allResources = db.getResources() || [];
-    const subjectResources = allResources.filter(r => r.subjectId === currentSubject.id);
+    const subjectResources = allResources.filter(r => (r.subjectId||null) === currentSubject.id);
     if (activeResourceId !== '__none__' && !subjectResources.some(resource => resource.id === activeResourceId)) {
       activeResourceId = db.getLastResourceId(currentSubject.id) || null;
     }
@@ -253,7 +219,7 @@ export function renderSubjects(container) {
         const current = db.getResources().find(resource => resource.id === activeVideo.id);
         if (current && isGenericPlaylistTitle(current.title)) {
           db.updateResource(activeVideo.id, { title });
-          if (container.isConnected) render();
+          if (container.contains(picker)) render();
         }
       }).catch(() => {});
     }
@@ -261,18 +227,13 @@ export function renderSubjects(container) {
       ? `https://www.youtube.com/watch?v=${activeVideoId}${activePlaylistId ? '&list=' + activePlaylistId : ''}`
       : `https://www.youtube.com/playlist?list=${activePlaylistId}`;
 
-    const focusSessions = db.getFocusSessions() || [];
-    const subjectSessions = focusSessions.filter(s => s.subjectId === currentSubject.id);
 
-    const todayStr = db.getTodayDate();
-    const todaySessions = subjectSessions.filter(s => s.startTime && db.isSameLocalDate(s.startTime, todayStr));
-    const todayMins = todaySessions.reduce((acc, s) => acc + (s.durationMinutes || 0), 0);
 
-    const formatMins = formatStudyMinutes;
-
-    // The workspace timer tracks time for the selected subject only. Tasks are
-    // managed separately from the timer in the dedicated Tasks section.
-    if (timer.state === 'idle' && !floatingTimer.active && (timer.selectedSubjectId !== currentSubject.id || timer.selectedTaskId)) {
+    const requestedTask = db.getTaskById(sessionStorage.getItem('axiom_target_task_id'));
+    sessionStorage.removeItem('axiom_target_task_id');
+    if (timer.state === 'idle' && !floatingTimer.active && requestedTask && requestedTask.subjectId === currentSubject.id) {
+      timer.setContext(currentSubject.id,null,requestedTask.id);
+    } else if (timer.state === 'idle' && !floatingTimer.active && timer.selectedSubjectId !== currentSubject.id) {
       timer.setContext(currentSubject.id, null, null);
     }
 
@@ -296,14 +257,9 @@ export function renderSubjects(container) {
           </div>
 
           <div class="ws-top-strip-right">
-            <div class="ws-header-stats-compact">
-              <span class="ws-stat-pill" title="Today's study time">TODAY: <b>${formatMins(todayMins)}</b></span>
-            </div>
+
             <button class="btn btn-secondary btn-sm ws-btn-sub-action" id="ws-add-subject">Add Subject</button>
-            <button class="btn btn-ghost btn-sm ws-sidebar-toggle-btn" id="ws-btn-toggle-sidebar" title="Toggle Sidebar (Shortcut: \)">
-              <span class="ws-sidebar-toggle-icon">◨</span>
-              <span class="ws-sidebar-toggle-text">Sidebar</span>
-            </button>
+
           </div>
         </header>
 
@@ -494,14 +450,10 @@ export function renderSubjects(container) {
           <div class="ws-divider" id="ws-divider" role="separator" aria-label="Resize sidebar" title="Drag to resize sidebar · Double-click to reset"></div>
 
           <!-- ── Right Column (~32% width, min 300px, max 380px): Sidebar ──── -->
-          <aside class="ws-sidebar" id="ws-sidebar" data-active-tab="${activeWorkspaceTab}">
+          <aside class="ws-sidebar" id="ws-sidebar">
 
             <!-- Workspace section tabs keep controls contextual on every screen. -->
-            <div class="ws-mobile-tabs" id="ws-mobile-tabs">
-              <button class="ws-mobile-tab ${activeWorkspaceTab === 'study' ? 'active' : ''}" data-tab="study" aria-pressed="${activeWorkspaceTab === 'study'}">⏱ Study Timer</button>
-              <button class="ws-mobile-tab ${activeWorkspaceTab === 'outline' ? 'active' : ''}" data-tab="outline" aria-pressed="${activeWorkspaceTab === 'outline'}">📚 Topic Outline</button>
-              <button class="ws-mobile-tab ${activeWorkspaceTab === 'resources' ? 'active' : ''}" data-tab="resources" aria-pressed="${activeWorkspaceTab === 'resources'}">📁 Resources (${subjectResources.length})</button>
-            </div>
+
 
             <!-- ── 1. Compact Timer Panel ───────────────────────────────────── -->
             <section class="ws-panel ws-timer-panel ws-tab-panel" id="ws-panel-timer" aria-label="Study Timer">
@@ -553,14 +505,6 @@ export function renderSubjects(container) {
                   </div>
 
                 </div>
-
-                <!-- Motivational quote as a single small line -->
-                ${showMotivation && currentQuote ? `
-                  <div class="ws-mini-quote" id="ws-motivation-banner">
-                    <span class="ws-mini-quote-text" title="${currentQuote}">"${currentQuote}"</span>
-                    <button class="btn btn-ghost btn-sm ws-quote-close-btn" id="ws-btn-hide-motivation" title="Dismiss quote">✕</button>
-                  </div>
-                ` : ''}
 
                 <!-- Hidden audio button placeholders for backward compatibility -->
                 <div style="display:none;" aria-hidden="true">
@@ -733,6 +677,7 @@ export function renderSubjects(container) {
       restoredResourceId = null;
       // Reset PDF viewer when switching subjects
       if (pdfViewerState.subjectId !== selectedSubjectId) {
+        pdfViewerState.pdfDoc?.destroy?.();
         pdfViewerState.pdfDoc = null;
         pdfViewerState.currentPage = 1;
         pdfViewerState.filename = '';
@@ -782,12 +727,14 @@ export function renderSubjects(container) {
     });
 
     async function openResource(resource) {
-      if (floatingTimer.active || !resource || selectedSubjectId !== currentSubject.id) return;
+      if (!container.contains(picker) || floatingTimer.active || !resource || selectedSubjectId !== currentSubject.id) return;
+      desk?.material();
       // Save the outgoing video's position before recording the new resource.
       disposeVideo?.();
       disposeVideo = null;
       activeResourceId = resource.id;
       db.setLastResourceId(currentSubject.id, resource.id);
+      db.updateResource(resource.id,{lastOpenedAt:new Date().toISOString()});
       db.recordStudyActivity({ type: studyResourceDisplay(resource).icon === '▶' ? 'youtube_watch' : 'resource_open', subjectId: currentSubject.id, subjectCode: currentSubject.code, resourceId: resource.id, pdfFilename: resource.type === 'pdf' ? resource.title : null });
       if (studyResourceDisplay(resource).icon === '▶') {
         render();
@@ -863,7 +810,7 @@ export function renderSubjects(container) {
     }
 
     container.querySelectorAll('.ws-resource-card').forEach(card => card.addEventListener('click', event => {
-      if (!event.target.closest('button')) openResource(subjectResources.find(resource => resource.id === card.dataset.resourceId));
+      if (!event.target.closest('button,details')) openResource(subjectResources.find(resource => resource.id === card.dataset.resourceId));
     }));
 
     // Open the saved resource in its viewer
@@ -874,50 +821,10 @@ export function renderSubjects(container) {
       });
     });
 
-    const editor=container.querySelector('#ws-notes-editor');let saveTimer,notesDirty=false;
-    const flushNotes=()=>{if(!notesDirty||!editor)return;clearTimeout(saveTimer);const existing=db.getTopics(currentSubject.id).find(t=>t.kind==='document');const record={subjectId:currentSubject.id,kind:'document',name:'Study notes',content:editor.innerHTML,depth:0};if(existing)db.updateTopic(existing.id,record);else db.addTopic(record);notesDirty=false};
-    const pageWindow=container.ownerDocument.defaultView;pageWindow.addEventListener('pagehide',flushNotes,{once:true});
-    const documentTopic=()=>db.getTopics(currentSubject.id).find(t=>t.kind==='document');
-    const persistNotes=()=>{if(!editor||!notesDirty)return;const existing=documentTopic();const record={subjectId:currentSubject.id,kind:'document',name:'Study notes',content:editor.innerHTML,depth:0};if(existing)db.updateTopic(existing.id,record);else db.addTopic(record);notesDirty=false;container.querySelector('#ws-notes-status').textContent='Saved'};
-    editor?.addEventListener('input',()=>{notesDirty=true;container.querySelector('#ws-notes-status').textContent='Saving…';clearTimeout(saveTimer);saveTimer=setTimeout(persistNotes,350)});
-    editor?.addEventListener('blur',persistNotes);
-    container.querySelectorAll('[data-format]').forEach(button=>button.addEventListener('click',()=>{editor?.focus();document.execCommand(button.dataset.format,false,button.dataset.value||null)}));
-    const checklistButton=container.querySelector('#ws-checklist-toggle');
-    const setChecklistMode=enabled=>{
-      if(!editor||!checklistButton)return;
-      checklistButton.setAttribute('aria-pressed',String(enabled));
-      checklistButton.classList.toggle('active',enabled);
-      editor.classList.toggle('ws-checklist-mode',enabled);
-      editor.querySelectorAll('li').forEach(li=>{
-        li.classList.toggle('ws-check-item',enabled);
-        let marker=li.querySelector(':scope > [data-note-check]');
-        if(enabled&&!marker){marker=document.createElement('span');marker.className='ws-note-check';marker.dataset.noteCheck='';marker.contentEditable='false';marker.setAttribute('role','checkbox');marker.setAttribute('aria-checked',String(li.classList.contains('is-checked')));marker.tabIndex=0;li.prepend(marker)}
-        if(!enabled&&marker)marker.remove();
-      });
-      editor.dispatchEvent(new Event('input',{bubbles:true}));
-    };
-    if(editor&&checklistButton){const hasChecklist=!!editor.querySelector('li.ws-check-item');setChecklistMode(hasChecklist)}
-    checklistButton?.addEventListener('click',()=>{editor?.focus();setChecklistMode(checklistButton.getAttribute('aria-pressed')!=='true')});
-    const checklistMenu=container.querySelector('#ws-checklist-menu'),checklistMenuToggle=container.querySelector('.ws-checklist-menu-toggle');
-    checklistMenuToggle?.addEventListener('click',()=>{const open=checklistMenuToggle.getAttribute('aria-expanded')!=='true';checklistMenuToggle.setAttribute('aria-expanded',String(open));checklistMenu.hidden=!open});
-    checklistMenu?.addEventListener('click',event=>{const action=event.target.closest('[data-checklist-action]')?.dataset.checklistAction;if(!action)return;editor?.focus();setChecklistMode(action==='on');checklistMenu.hidden=true;checklistMenuToggle?.setAttribute('aria-expanded','false')});
-    editor?.addEventListener('click',event=>{const marker=event.target.closest('[data-note-check]');if(!marker||!editor.contains(marker))return;event.preventDefault();const item=marker.parentElement;item.classList.toggle('is-checked');marker.setAttribute('aria-checked',String(item.classList.contains('is-checked')));editor.dispatchEvent(new Event('input',{bubbles:true}))});
-    editor?.addEventListener('keydown',event=>{const marker=event.target.closest('[data-note-check]');if(marker&&(event.key===' '||event.key==='Enter')){event.preventDefault();marker.click()}});
-    container.querySelector('#ws-add-topic')?.addEventListener('click',()=>{editor?.focus();document.execCommand('insertHTML',false,'<h2>New topic</h2><ul><li>Subtopic</li></ul>')});
-    container.querySelector('#ws-import-outline')?.addEventListener('click',()=>{
-      const dialog=document.createElement('dialog');dialog.className='modal ws-import-dialog';dialog.innerHTML='<form method="dialog"><h3>Import study outline</h3><textarea rows="9" placeholder="Paste numbered headings, bullets, or notes"></textarea><div class="ws-import-preview" hidden></div><div class="modal-footer"><button type="button" data-clear>Clear</button><button value="cancel">Cancel</button><button type="button" data-preview>Preview</button><button type="button" data-add-entry hidden>+ Add entry</button><button type="button" data-import hidden>Append to notes</button></div></form>';document.body.append(dialog);dialog.showModal();
-      const input=dialog.querySelector('textarea'),preview=dialog.querySelector('.ws-import-preview');let parsed=[];
-      dialog.querySelector('[data-clear]').onclick=()=>{input.value='';preview.hidden=true;dialog.querySelector('[data-import]').hidden=true};
-      const atPath=path=>path.split('.').map(Number).reduce((nodes,i)=>nodes?.[i],parsed);
-      const drawPreview=()=>{const draw=(nodes,path='')=>nodes.map((n,i)=>{const key=path?`${path}.${i}`:`${i}`;return `<div class="ws-preview-entry" style="--depth:${n.depth||0}"><label><input data-edit-entry="${key}" value="${escapeHtml(`${n.numbering?n.numbering+'. ':''}${n.text}`)}"></label><button type="button" data-move="${key}" data-dir="-1" aria-label="Move up">↑</button><button type="button" data-move="${key}" data-dir="1" aria-label="Move down">↓</button><button type="button" data-indent="${key}" data-dir="-1" aria-label="Outdent">←</button><button type="button" data-indent="${key}" data-dir="1" aria-label="Indent">→</button><button type="button" data-remove-entry="${key}" aria-label="Delete entry">×</button></div>${draw(n.children,key)}`}).join('');preview.innerHTML=draw(parsed)};
-      dialog.querySelector('[data-preview]').onclick=()=>{parsed=parseTopicOutline(input.value);preview.hidden=false;drawPreview();dialog.querySelector('[data-import]').hidden=!parsed.length;dialog.querySelector('[data-add-entry]').hidden=false};
-      dialog.querySelector('[data-add-entry]').onclick=()=>{parsed.push({text:'New entry',kind:'heading',depth:0,numbering:'',children:[]});drawPreview()};
-      preview.addEventListener('input',e=>{const el=e.target.closest('[data-edit-entry]');if(el){const node=atPath(el.dataset.editEntry);if(node){const value=el.value;const match=value.match(/^([\w.]+)\.?\s+(.*)$/);if(match){node.numbering=match[1];node.text=match[2]}else{node.numbering='';node.text=value}}}});
-      preview.addEventListener('click',e=>{const remove=e.target.closest('[data-remove-entry]');if(remove){const path=remove.dataset.removeEntry.split('.').map(Number),i=path.pop(),arr=path.reduce((nodes,n)=>nodes[n].children,parsed);arr.splice(i,1);drawPreview();return}const button=e.target.closest('[data-indent],[data-move]');if(!button)return;const path=button.dataset.indent||button.dataset.move,parts=path.split('.').map(Number),i=parts.pop(),siblings=parts.reduce((nodes,n)=>nodes[n].children,parsed),item=siblings[i],dir=Number(button.dataset.dir);if(button.hasAttribute('data-move')){const j=i+dir;if(j>=0&&j<siblings.length)[siblings[i],siblings[j]]=[siblings[j],siblings[i]]}else if(dir===1&&i>0){siblings.splice(i,1);siblings[i-1].children.push(item)}else if(dir===-1&&parts.length){siblings.splice(i,1);const parentIndex=parts.pop(),parentSiblings=parts.reduce((nodes,n)=>nodes[n].children,parsed);parentSiblings.splice(parentIndex+1,0,item)}drawPreview()});
-      dialog.querySelector('[data-import]').onclick=()=>{const html=renderOutlineHtml(parsed);editor.focus();document.execCommand('insertHTML',false,html);if(checklistButton?.getAttribute('aria-pressed')==='true')editor.querySelectorAll('li:not(.ws-check-item)').forEach(li=>{li.classList.add('ws-check-item');const marker=document.createElement('span');marker.className='ws-note-check';marker.dataset.noteCheck='';marker.contentEditable='false';marker.setAttribute('role','checkbox');marker.setAttribute('aria-checked','false');marker.tabIndex=0;li.prepend(marker)});editor.dispatchEvent(new Event('input',{bubbles:true}));dialog.close()};dialog.addEventListener('close',()=>dialog.remove(),{once:true});
-    });
+
 
     function updateFocusDisplay() {
+      desk?.sync();
       const timerText = container.querySelector('#ws-focus-timer-text');
       const startPauseBtn = container.querySelector('#ws-btn-start-pause');
       const progressFill = container.querySelector('#ws-focus-progress-fill');
@@ -937,7 +844,10 @@ export function renderSubjects(container) {
           ? '🔴 FOCUS ACTIVE'
           : 'READY';
       }
-      if (startPauseBtn) {
+      if (startPauseBtn && startPauseBtn.dataset.state!==timer.state) {
+        startPauseBtn.dataset.state=timer.state;
+        startPauseBtn.title=timer.state==='running'?'Pause':timer.state==='paused'?'Resume':'Start';
+        startPauseBtn.setAttribute('aria-label',startPauseBtn.title);
         if (timer.state === 'running') {
           startPauseBtn.innerHTML = `
             <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
@@ -974,7 +884,8 @@ export function renderSubjects(container) {
           window.showToast?.('Resume this session from its original subject, or finish it before starting another.');
           return;
         }
-        if (!applyDuration()) { durationPicker.focus(); return; }
+        if (container.querySelector('#ws-panel-timer').hidden) durationPicker.sync();
+        else if (!applyDuration()) { durationPicker.focus(); return; }
         const task = timer.selectedTaskId ? db.getTaskById(timer.selectedTaskId) : null;
         timer.setContext(currentSubject.id, null, task?.subjectId === currentSubject.id ? task.id : null);
         timer.start();
@@ -1023,6 +934,9 @@ export function renderSubjects(container) {
       isFullscreen = enabled;
       const layout = container.querySelector('#ws-reader-layout');
       layout?.classList.toggle('ws-focus-fullscreen', enabled);
+      const button=container.querySelector('#ws-btn-start-pause');
+      if(enabled)container.querySelector('.ws-timer-btn-row').prepend(button);
+      else container.querySelector('#desk-time').after(button);
       const btn = container.querySelector('#ws-btn-toggle-fullscreen');
       if (btn) {
         btn.textContent = enabled ? '✕ Exit Fullscreen' : '⛶ Fullscreen';
@@ -1042,42 +956,6 @@ export function renderSubjects(container) {
     };
     document.addEventListener('keydown', timerFullscreenKeyHandler);
 
-    // Sidebar Toggle Button & Keyboard Shortcut (\)
-    const toggleSidebar = () => {
-      const layout = container.querySelector('#ws-reader-layout');
-      if (!layout) return;
-      const isHidden = layout.classList.toggle('ws-sidebar-hidden');
-      localStorage.setItem('axiom_reader_sidebar_hidden', isHidden ? '1' : '0');
-      const btn = container.querySelector('#ws-btn-toggle-sidebar');
-      if (btn) btn.classList.toggle('active', isHidden);
-      setTimeout(async () => {
-        if (pdfIsOpen) {
-          if (pdfViewerState.fitMode === 'width') await applyFitWidth();
-          else if (pdfViewerState.fitMode === 'page') await applyFitPage();
-        }
-      }, 80);
-    };
-
-    container.querySelector('#ws-btn-toggle-sidebar')?.addEventListener('click', toggleSidebar);
-
-    // Restore saved sidebar toggle state
-    if (localStorage.getItem('axiom_reader_sidebar_hidden') === '1') {
-      container.querySelector('#ws-reader-layout')?.classList.add('ws-sidebar-hidden');
-      container.querySelector('#ws-btn-toggle-sidebar')?.classList.add('active');
-    }
-
-    // Keyboard shortcut: "\" to toggle sidebar
-    sidebarKeyHandler = (e) => {
-      if (e.key === '\\' && !e.ctrlKey && !e.altKey && !e.metaKey) {
-        const tag = (document.activeElement?.tagName || '').toUpperCase();
-        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || document.activeElement?.isContentEditable) {
-          return;
-        }
-        e.preventDefault();
-        toggleSidebar();
-      }
-    };
-    document.addEventListener('keydown', sidebarKeyHandler);
 
     // Draggable Divider between Reader and Sidebar
     const divider = container.querySelector('#ws-divider');
@@ -1096,7 +974,7 @@ export function renderSubjects(container) {
         const startWidth = sidebar ? sidebar.getBoundingClientRect().width : 340;
 
         dividerMouseMoveHandler = (ev) => {
-          const dx = startX - ev.clientX; // moving left increases sidebar width
+          const dx = (startX - ev.clientX)*(container.querySelector('.reverse')?-1:1); // moving left increases sidebar width
           const minW = 280;
           const maxW = Math.min(520, window.innerWidth * 0.55);
           const newWidth = Math.max(minW, Math.min(maxW, Math.round(startWidth + dx)));
@@ -1140,41 +1018,6 @@ export function renderSubjects(container) {
         }, 40);
       });
     }
-
-    // Resources Header Collapsible Toggle
-    container.querySelector('#ws-resources-header')?.addEventListener('click', (e) => {
-      if (e.target.closest('#btn-add-resource')) return;
-      const panel = container.querySelector('#ws-panel-resources');
-      if (!panel) return;
-      const isCollapsed = panel.getAttribute('data-collapsed') === 'true';
-      panel.setAttribute('data-collapsed', isCollapsed ? 'false' : 'true');
-      const arrow = container.querySelector('#ws-resources-arrow');
-      if (arrow) arrow.textContent = isCollapsed ? '▾' : '▸';
-    });
-
-    // Workspace tabs keep timer, outline, and resource controls contextual.
-    container.querySelectorAll('.ws-mobile-tab').forEach(tab => {
-      tab.addEventListener('click', (e) => {
-        const target = e.currentTarget.getAttribute('data-tab');
-        activeWorkspaceTab = target;
-        container.querySelectorAll('.ws-mobile-tab').forEach(t => {
-          const active = t.dataset.tab === target;
-          t.classList.toggle('active', active);
-          t.setAttribute('aria-pressed', String(active));
-        });
-        const sidebar = container.querySelector('#ws-sidebar');
-        if (sidebar) {
-          sidebar.setAttribute('data-active-tab', target);
-        }
-      });
-    });
-
-    // Hide Motivation Banner
-    container.querySelector('#ws-btn-hide-motivation')?.addEventListener('click', () => {
-      showMotivation = false;
-      const banner = container.querySelector('#ws-motivation-banner');
-      if (banner) banner.style.display = 'none';
-    });
 
     // ── PDF VIEWER EVENT LISTENERS & HELPERS ─────────────────────────
 
@@ -1361,6 +1204,9 @@ export function renderSubjects(container) {
       // Move the same controls so their listeners and timer state are shared.
       const target = fullscreen ? pdfTimerPanel : timerHome;
       if (timerCockpit.parentElement !== target) target.append(timerCockpit);
+      const start=container.querySelector('#ws-btn-start-pause');
+      if(fullscreen&&timerCockpit.querySelector('.ws-timer-btn-row'))timerCockpit.querySelector('.ws-timer-btn-row').prepend(start);
+      else container.querySelector('#desk-time')?.after(start);
       if (!fullscreen || showTimer) durationPicker.sync();
     }
 
@@ -1736,7 +1582,7 @@ export function renderSubjects(container) {
       if (!pdfViewerState.pdfDoc) return;
       try {
         const page = await pdfViewerState.pdfDoc.getPage(pdfViewerState.currentPage);
-        const viewport = page.getViewport({ scale: 1 });
+        const viewport = page.getViewport({ scale: 1, rotation:(page.rotate||0)+(pdfViewerState.rotation||0) });
         const vpEl = container.querySelector('#ws-pdf-viewport');
         if (vpEl) {
           const availWidth = vpEl.clientWidth - 48;
@@ -1756,7 +1602,7 @@ export function renderSubjects(container) {
       if (!pdfViewerState.pdfDoc) return;
       try {
         const page = await pdfViewerState.pdfDoc.getPage(pdfViewerState.currentPage);
-        const viewport = page.getViewport({ scale: 1 });
+        const viewport = page.getViewport({ scale: 1, rotation:(page.rotate||0)+(pdfViewerState.rotation||0) });
         const vpEl = container.querySelector('#ws-pdf-viewport');
         if (vpEl) {
           const scaleW = (vpEl.clientWidth - 48) / viewport.width;
@@ -1818,7 +1664,7 @@ export function renderSubjects(container) {
         // High-DPI support: render at device pixel ratio for crisp text and equations
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
         const renderScale = pdfViewerState.scale;
-        const viewport = page.getViewport({ scale: renderScale * dpr });
+        const viewport = page.getViewport({ scale: renderScale * dpr, rotation:(page.rotate||0)+(pdfViewerState.rotation||0) });
 
         // CRITICAL FIX: Always render into a FRESH canvas instance.
         // This guarantees "Cannot use the same canvas during multiple render() operations" can NEVER occur.
@@ -1941,7 +1787,7 @@ export function renderSubjects(container) {
 
       try {
         const page = await pdfViewerState.pdfDoc.getPage(pageNum);
-        const pageWidth = page.getViewport({ scale: 1 }).width;
+        const pageWidth = page.getViewport({ scale: 1, rotation:(page.rotate||0)+(pdfViewerState.rotation||0) }).width;
         const vp = page.getViewport({ scale: 480 / pageWidth });
 
         const canvas = document.createElement('canvas');
@@ -2040,6 +1886,7 @@ export function renderSubjects(container) {
           return;
         }
         await pdfViewerState.pdfDoc?.destroy?.();
+        pdfViewerState.rotation=0;
         pdfViewerState.pdfDoc = pdfDoc;
         pdfViewerState.filename = filename;
         pdfViewerState.subjectId = subjectId;
@@ -2053,7 +1900,6 @@ export function renderSubjects(container) {
           pdfViewerState.currentPage = savedProgress.page;
           pdfViewerState.scale = savedProgress.scale || 1.0;
           pdfViewerState.fitMode = savedProgress.fitMode || 'width';
-          window.showToast?.(`📖 Resuming ${filename} at page ${savedProgress.page}`);
         } else {
           pdfViewerState.currentPage = 1;
           pdfViewerState.scale = 1.0;
@@ -2083,6 +1929,25 @@ export function renderSubjects(container) {
     }
 
     timerUnsubscribe = timer.subscribe(() => updateFocusDisplay());
+    desk = mountDesk(container,{currentSubject,activeResource,subjectResources,deskState,
+      durationPicker,openResource,refitPdf,showResourcePicker,switchSubject:render,
+      async replacePdf(previous,file){
+        if(floatingTimer.active||!file)return;
+        try {
+          if(!(await file.slice(0,1024).text()).includes('%PDF-'))throw Error('Choose a valid PDF.');
+          const hash=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());
+          const pdfFingerprint=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');
+          const pdfStorageId='subject-pdf-'+crypto.randomUUID();
+          const check=await window['pdfjs-dist/build/pdf'].getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
+          await check.destroy?.();
+          if(!await savePdfToStorage(pdfStorageId,file,file.name))throw Error('Could not save this file.');
+          db.updateResource(previous.id,{pdfStorageId,pdfFingerprint,pdfFileName:file.name,pdfDataUrl:null,url:null});
+          await openResource(db.getResources().find(r=>r.id===previous.id));
+        }catch(error){window.showToast?.(error.message)}
+      },
+      rotate:()=>{pdfViewerState.rotation=((pdfViewerState.rotation||0)+90)%360; if(["page","width"].includes(pdfViewerState.fitMode)) refitPdf();else renderCurrentPdfPage()},
+      pdf:()=>pdfViewerState.pdfDoc,page:()=>pdfViewerState.currentPage,video:()=>disposeVideo});
+    disposeNotebook=mountNotebook(container,currentSubject);
     updateFocusDisplay();
 
     // Check if Continue Studying requested auto-opening a resource

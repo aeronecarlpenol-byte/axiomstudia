@@ -1,3 +1,4 @@
+import { mountPalette } from './palette.js';
 import { formatStudyMinutes } from './studyTime.js';
 /**
  * FOCUS//ECE — Application Master Controller
@@ -5,7 +6,7 @@ import { formatStudyMinutes } from './studyTime.js';
  */
 
 import { db } from './db.js';
-import { cloudSync } from './cloudSync.js';
+import { cloudSync, mountCloudStatus } from './cloudSync.js';
 import { renderAdmin } from './views/adminView.js';
 import { timer } from './timer.js';
 import { Router } from './router.js';
@@ -32,11 +33,26 @@ class FocusApp {
     this.setupRouter();
     this.setupGlobalEvents();
     this.setupLostEngine();
+    const banner=document.createElement('div');
+    banner.className='workspace-sync-banner';
+    document.querySelector('#main-content').before(banner);
+    banner.hidden=true;
+    mountCloudStatus(banner);
+    let hideStatus;
     let hydration = 0;
     cloudSync.subscribe(sync => {
+      if(['retry','conflict'].includes(sync.status)){
+        clearTimeout(hideStatus);
+        banner.hidden=false;
+        banner.dataset.warning='true';
+      }else if(sync.status==='saved'&&banner.dataset.warning){
+        banner.hidden=false;
+        delete banner.dataset.warning;
+        hideStatus=setTimeout(()=>{banner.hidden=true},2500);
+      }else if(sync.status!=='saved')banner.hidden=true;
       if (sync.hydration !== hydration) {
         hydration = sync.hydration;
-        if (!this.starting && !document.querySelector('input:focus, textarea:focus, select:focus, dialog[open]') && this.router.currentRoute !== 'admin') this.router.handleRoute();
+        if (!this.starting && !document.querySelector('input:focus, textarea:focus, [contenteditable]:focus, select:focus, dialog[open]') && this.router.currentRoute !== 'admin') this.router.handleRoute();
       }
     });
     let loadingTimeout;
@@ -88,6 +104,7 @@ class FocusApp {
   setupGlobalEvents() {
     this.setupDialogFallback();
     this.setupNavigationToggle();
+    mountPalette(this.router);
     // Keyboard shortcuts
     window.addEventListener('keydown', (e) => {
       if (this.starting || !profileComplete()) return;
@@ -374,6 +391,7 @@ window._axiomSetTimerContext = (subjectId, topicId, taskId) => {
 };
 
 // Global bootstrap
+timer.onReset = id => db.finishCheckpoint(id);
 timer.onProgress = session => db.addFocusSession(session, { progress: true });
 window.addEventListener('pagehide', () => { timer.persist(); timer.recordProgress(); });
 document.addEventListener('visibilitychange', () => { timer.persist(); timer.recordProgress(); });
