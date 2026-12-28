@@ -1,6 +1,6 @@
 import { subjectStudyTimeMarkup } from '../subjectStudyTime.js';
 /**
- * FOCUS//ECE — Academic Analytics & Study Reports
+ * Axiom Studia — Academic Analytics & Study Reports
  * Clean SVG charts for daily/weekly focus time, subject breakdown, study streaks, and completion consistency.
  */
 
@@ -15,6 +15,16 @@ const KEY='axiom_analytics_year_term';
 function periodSubjects(year,term){return db.getSubjects().filter(s=>{const p=db.getSubjectPeriod(s);return p.schoolYear===year&&(term==='overall'||p.semester===term)});}
 
 export function renderAnalytics(container) {
+  let dispose;
+  function redraw() {
+    dispose?.();
+    dispose = mountAnalytics(container, redraw);
+  }
+  redraw();
+  return () => dispose?.();
+}
+
+function mountAnalytics(container, redraw) {
   let stored={};try{stored=JSON.parse(localStorage.getItem(KEY)||'{}')}catch{}
   const years=[...new Set([...db.getSubjects().map(s=>db.getSubjectPeriod(s).schoolYear),db.getAcademicPeriod().schoolYear].filter(Boolean))].sort((a,b)=>b.localeCompare(a));
   let year=years.includes(stored.year)?stored.year:(db.getAcademicPeriod().schoolYear||years[0]||'');
@@ -37,20 +47,15 @@ export function renderAnalytics(container) {
   const streak = studyDates.size; // Active study days
 
   const completedCount = tasks.filter(t => t.status === 'completed').length;
-  const overdueCount = tasks.filter(t => {
-    if (t.status === 'completed' || !t.deadline) return false;
-    return new Date(t.deadline).getTime() < Date.now();
-  }).length;
-
   container.innerHTML = `
     <div class="tasks-toolbar">
       <div>
         <h2>Analytics</h2>
       </div>
-      <label class="analytics-year-picker">Academic year <select id="analytics-year">${years.map(y=>`<option ${y===year?'selected':''}>${y}</option>`).join('')}</select></label>
+      <label class="analytics-year-picker">Academic year <select id="analytics-year">${!years.length ? '<option value="">All years</option>' : ''}${years.map(y=>`<option ${y===year?'selected':''}>${y}</option>`).join('')}</select></label>
     </div>
-    <nav class="analytics-term-tabs">${[...TERMS,'overall'].map((t,i)=>`<button class="btn ${term===t?'btn-primary':'btn-secondary'}" data-term="${t}">${t==='overall'?'Overall Term':LABELS[i]}</button>`).join('')}</nav>
-    <div class="analytics-year-caption">${year} · ${term==='overall'?'All terms':LABELS[TERMS.indexOf(term)]}</div>
+    <nav class="analytics-term-tabs">${[...TERMS,'overall'].map((t,i)=>`<button class="btn ${term===t?'btn-primary':'btn-secondary'}" data-term="${t}">${t==='overall'?'All terms':LABELS[i]}</button>`).join('')}</nav>
+    <div class="analytics-year-caption">${year || 'All years'} · ${term==='overall'?'All terms':LABELS[TERMS.indexOf(term)]}</div>
 
     <!-- Top Key Metrics Cards -->
     <div class="analytics-summary" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-4); margin-bottom: var(--space-6);">
@@ -141,7 +146,6 @@ export function renderAnalytics(container) {
   let stopHistory = mountFocusHistory(container.querySelector('.focus-history'));
   let stopLogs = null;
   const saveChoice=()=>{try{localStorage.setItem(KEY,JSON.stringify({year,term}))}catch{}};
-  const redraw=()=>{stopHistory?.();stopLogs?.();renderAnalytics(container)};
   container.querySelector('#analytics-year')?.addEventListener('change',e=>{year=e.target.value;saveChoice();redraw()});
   container.querySelectorAll('[data-term]').forEach(b=>b.addEventListener('click',()=>{term=b.dataset.term;saveChoice();redraw()}));
   const toggle = container.querySelector('#study-logs-toggle');
@@ -155,11 +159,15 @@ export function renderAnalytics(container) {
     body.setAttribute('aria-hidden', String(collapsed));
     try { localStorage.setItem(preference, collapsed ? '1' : '0'); } catch { /* The toggle still works. */ }
   });
+  let lastChart = subjectStudyTimeMarkup(subjects, sessions, 'analytics-study-time-title');
   stopLogs = db.subscribe(() => {
     const currentSessions = db.getFocusSessions().filter(s=>!s.inProgress&&(!s.subjectId||ids.has(s.subjectId)));
     const chart = container.querySelector('[data-subject-study-time]');
     const markup = subjectStudyTimeMarkup(subjects, currentSessions, 'analytics-study-time-title');
-    if (chart.innerHTML !== markup) chart.innerHTML = markup;
+    if (lastChart !== markup) {
+      chart.innerHTML = markup;
+      lastChart = markup;
+    }
     const updated = studyLogRows(currentSessions);
     if (updated === logRows) return;
     logRows = updated;

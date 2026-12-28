@@ -9,15 +9,29 @@ import { resolveResourceName } from '../resourceMetadata.js';
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const uncategorized = '__uncategorized__';
 
-export function renderResources(container) {
-  let subjectFilter = '';
-  let search = '';
-  let term = db.getAcademicPeriod().semester || '';
-  const collapsed = new Set();
-  const collapsedFolders = new Set();
+const preferencesKey = 'axiom_library_preferences';
+
+export function renderResources(container, view = {}) {
+  let saved;
+  try { saved = JSON.parse(localStorage.getItem(preferencesKey)); } catch {}
+  let subjectFilter = saved?.subject || '';
+  let search = view.search || '';
+  let term = saved?.term ?? db.getAcademicPeriod().semester ?? '';
+  let type = saved?.type || '';
+  let sort = saved?.sort || 'recent';
+  const pins = new Set(Array.isArray(saved?.pins) ? saved.pins : []);
+  const collapsed = view.collapsed ??= new Set();
+  const collapsedFolders = view.folders ??= new Set();
+  let disposed = false;
+  function save() {
+    try {
+      localStorage.setItem(preferencesKey, JSON.stringify({ subject: subjectFilter, term, type, sort, pins: [...pins] }));
+    } catch { window.showToast?.('Library preferences could not be saved.'); }
+  }
   const playlistTitleLookups = new Set();
 
   function render() {
+    if (disposed) return;
     const resources = db.getResources().filter(resource => {
       const subject = db.getSubjectById(resource.subjectId);
       const resourceTerm = resource.academicPeriod?.semester || subject?.academicPeriod?.semester || db.getAcademicPeriod().semester;
@@ -42,6 +56,7 @@ export function renderResources(container) {
     const subjectIds = new Set(subjects.map(s => s.id));
     const groupId = resource => subjectIds.has(resource.subjectId) ? resource.subjectId : uncategorized;
     const groups = [...subjects, { id: uncategorized, name: 'Uncategorized', code: '' }];
+    if (!groups.some(group => group.id === subjectFilter)) subjectFilter = '';
     const renderCard = res => {
       const parsed = parseYouTubeResource(res.url || res.youtubeUrl || '');
       const isPlaylist = ['playlist', 'youtube_playlist'].includes(res.type) || res.playlistId || parsed?.playlistId;
@@ -53,41 +68,65 @@ export function renderResources(container) {
       return `<article class="resource-card">
         <div class="resource-card-header">
           <span class="resource-icon" title="${escapeHtml(typeLabel)}" aria-label="${escapeHtml(typeLabel)}">${icon}</span>
-          <div class="library-card-copy"><h3>${escapeHtml(res.title || 'Untitled resource')}</h3>
+          <div class="library-card-copy"><h3>${pins.has(res.id) ? "★ " : ""}${escapeHtml(res.title || 'Untitled resource')}</h3>
             <p class="library-meta">${escapeHtml(typeLabel)} \xb7 ${escapeHtml(res.category || 'Study Material')}</p>
           </div>
         </div>
         ${res.description ? `<p class="library-description">${escapeHtml(res.description)}</p>` : ''}
         <p class="library-meta">${escapeHtml(res.pdfFileName || res.domain || '')}${top ? ` \xb7 ${escapeHtml(top.name)}` : ''}</p>
         <div class="library-card-actions">
-          ${canStudy ? `<button class="btn btn-secondary btn-sm" data-study-resource="${escapeHtml(res.id)}">${assigned ? 'Open in Study Viewer' : 'Assign & open'}</button>` : res.url ? `<a href="${escapeHtml(/^(https?:)/i.test(res.url) ? res.url : '#')}" target="_blank" rel="noopener noreferrer" class="btn-open-link">OPEN \u2197</a>` : '<span class="library-meta">No link attached</span>'}
-          <button class="btn btn-ghost btn-sm" data-action="rename-resource" data-res-id="${escapeHtml(res.id)}">Rename</button>
-          <button class="btn btn-ghost btn-sm" data-action="move-resource" data-res-id="${escapeHtml(res.id)}">Move</button>
-          <button class="btn btn-ghost btn-sm library-delete" data-action="delete-resource" data-res-id="${escapeHtml(res.id)}">Delete</button>
+          ${canStudy ? `<button class="btn btn-secondary btn-sm" data-study-resource="${escapeHtml(res.id)}">${assigned ? 'Open in workspace' : 'Assign & open'}</button>` : res.url ? `<a href="${escapeHtml(/^(https?:)/i.test(res.url) ? res.url : '#')}" target="_blank" rel="noopener noreferrer" class="btn-open-link">OPEN \u2197</a>` : '<span class="library-meta">No link attached</span>'}
+          <details class="resource-options" name="resource-actions">
+            <summary aria-label="Actions for ${escapeHtml(res.title)}" title="Resource actions">•••</summary>
+            <button class="btn btn-ghost btn-sm" data-pin="${escapeHtml(res.id)}">${pins.has(res.id) ? 'Unpin' : 'Pin'}</button>
+            <button class="btn btn-ghost btn-sm" data-action="rename-resource" data-res-id="${escapeHtml(res.id)}">Rename</button>
+            <button class="btn btn-ghost btn-sm" data-action="move-resource" data-res-id="${escapeHtml(res.id)}">Move</button>
+            <button class="btn btn-ghost btn-sm library-delete" data-action="delete-resource" data-res-id="${escapeHtml(res.id)}">Delete</button>
+          </details>
         </div>
       </article>`;
     };
 
     container.innerHTML = `<div class="tasks-toolbar">
-      <div><h2>Resources & Study Materials</h2></div>
-      <div class="library-card-actions"><button type="button" class="btn btn-secondary" id="btn-add-folder">+ New Folder</button><button class="btn btn-primary" id="btn-add-resource">+ Add Resource / Link</button></div>
+      <div><h2>Library</h2></div>
+      <div class="library-card-actions"><button type="button" class="btn btn-secondary" id="btn-add-folder">+ New Folder</button><button class="btn btn-primary" id="btn-add-resource">+ Add resource</button></div>
     </div>
     <div class="library-toolbar">
       <div><label class="form-label" for="resource-search">Search library</label><input id="resource-search" type="search" placeholder="Search subjects, titles, or notes\u2026" value="${escapeHtml(search)}"></div>
       <div><label class="form-label" for="resource-term-filter">Term</label><select id="resource-term-filter"><option value="">All terms</option><option value="1st Semester" ${term === '1st Semester' ? 'selected' : ''}>1st Term</option><option value="2nd Semester" ${term === '2nd Semester' ? 'selected' : ''}>2nd Term</option><option value="3rd Semester" ${term==='3rd Semester'?'selected':''}>3rd Term</option></select></div>
       <div><label class="form-label" for="resource-subject-filter">Subject</label><select id="resource-subject-filter"><option value="">All Subjects</option>${groups.map(s => `<option value="${escapeHtml(s.id)}" ${subjectFilter === s.id ? 'selected' : ''}>${escapeHtml(s.name)} (${resources.filter(r => groupId(r) === s.id).length})</option>`).join('')}</select></div>
+      <label>Type<select id="library-type"><option value="">All types</option><option value="pdf">PDF</option><option value="video">YouTube</option><option value="playlist">Playlists</option><option value="image">Images</option><option value="other">Other</option></select></label>
+      <label>Order<select id="library-sort"><option value="recent">Recent first</option><option value="name">Title</option><option value="pins">Pinned only</option></select></label>
     </div>
     <div id="resource-library"></div>`;
 
+    const typeSelect = container.querySelector('#library-type');
+    const order = container.querySelector('#library-sort');
+    typeSelect.value = type;
+    order.value = sort;
+    typeSelect.onchange = () => { type = typeSelect.value; save(); renderGroups(); };
+    order.onchange = () => { sort = order.value; save(); renderGroups(); };
+    const kind = r => {
+      const parsed = parseYouTubeResource(r.url || r.youtubeUrl || '');
+      if (r.playlistId || parsed?.playlistId || r.type?.includes('playlist')) return 'playlist';
+      if (parsed || ['youtube', 'youtube_video', 'video'].includes(r.type)) return 'video';
+      return ['pdf', 'image'].includes(r.type) ? r.type : 'other';
+    };
+    const time = r => Date.parse(r.lastOpenedAt || r.updatedAt || r.dateAdded || r.createdAt) || 0;
     function renderGroups() {
+      view.search = search;
       const query = search.trim().toLocaleLowerCase();
       let shown = 0;
       container.querySelector('#resource-library').innerHTML = groups.filter(s => !subjectFilter || s.id === subjectFilter).map(subject => {
         const all = resources.filter(r => groupId(r) === subject.id);
         const subjectMatches = `${subject.name} ${subject.code}`.toLocaleLowerCase().includes(query);
         const subjectFolders = folders.filter(folder => groupId(folder) === subject.id);
-        const matches = all.filter(r => !query || subjectMatches || [r.title, r.description, r.category, r.type, r.url, r.domain, r.pdfFileName, db.getTopicById(r.topicId)?.name, subjectFolders.find(folder => folder.id === r.folderId)?.title].join(' ').toLocaleLowerCase().includes(query));
-        const visibleFolders = subjectFolders.filter(folder => !query || subjectMatches || folder.title.toLocaleLowerCase().includes(query) || matches.some(r => r.folderId === folder.id));
+        const filtered = all.filter(r => (!type || kind(r) === type) && (sort !== 'pins' || pins.has(r.id)));
+        filtered.sort((a,b) => Number(pins.has(b.id)) - Number(pins.has(a.id)) ||
+          (sort === 'name' ? String(a.title).localeCompare(b.title) : time(b) - time(a)));
+        const matches = filtered.filter(r => !query || subjectMatches || [r.title, r.description, r.category, r.type, r.url, r.domain, r.pdfFileName, db.getTopicById(r.topicId)?.name, subjectFolders.find(folder => folder.id === r.folderId)?.title].join(' ').toLocaleLowerCase().includes(query));
+        const visibleFolders = subjectFolders.filter(folder => (!type && sort !== "pins") || matches.some(r => r.folderId === folder.id)).filter(folder => !query || subjectMatches || folder.title.toLocaleLowerCase().includes(query) || matches.some(r => r.folderId === folder.id));
+        if ((type || sort === 'pins') && !matches.length) return '';
         const loose = matches.filter(r => !subjectFolders.some(folder => folder.id === r.folderId));
         if (query && !subjectMatches && !matches.length && !visibleFolders.length) return '';
         shown++;
@@ -105,7 +144,30 @@ export function renderResources(container) {
           <div class="resource-grid">${loose.map(renderCard).join('')}${!all.length && !subjectFolders.length ? '<p class="library-empty">No resources yet.</p>' : ''}</div>
         </details>`;
       }).join('');
-      if (!shown) container.querySelector('#resource-library').innerHTML = '<p class="library-empty" role="status">No subjects or resources match your search.</p>';
+      if (!shown) container.querySelector('#resource-library').innerHTML = '<p class="library-empty" role="status">No subjects or resources match. Try another search or change the filters.</p>';
+      const library = container.querySelector('#resource-library');
+      library.onclick = event => {
+        if (event.target.closest('details.resource-options, button, a, summary')) return;
+        event.target.closest('.resource-card')?.querySelector('[data-study-resource], .btn-open-link')?.click();
+      };
+      library.onkeydown = event => {
+        if (event.key !== 'Escape') return;
+        const options = library.querySelector('.resource-options[open]');
+        if (options) {
+          options.open = false;
+          options.querySelector('summary').focus();
+        }
+      };
+      container.querySelectorAll('[data-pin]').forEach(button => {
+        button.onclick = () => {
+          const id = button.dataset.pin;
+          if (pins.has(id)) pins.delete(id);
+          else pins.add(id);
+          save();
+          renderGroups();
+          container.querySelector('[data-pin="' + CSS.escape(id) + '"]')?.previousElementSibling?.focus();
+        };
+      });
       container.querySelectorAll('[data-folder-id]').forEach(section => section.addEventListener('toggle', () => {
         if (query) return;
         if (section.open) collapsedFolders.delete(section.dataset.folderId);
@@ -153,17 +215,22 @@ export function renderResources(container) {
     container.querySelector('#resource-term-filter').addEventListener('change', event => {
       term = event.target.value;
       subjectFilter='';
-      render();
+      save(); render();
     });
-    container.querySelector('#resource-subject-filter').addEventListener('change', event => { subjectFilter = event.target.value; renderGroups(); });
+    container.querySelector('#resource-subject-filter').addEventListener('change', event => { subjectFilter = event.target.value; save(); renderGroups(); });
     container.querySelector('#btn-add-folder').addEventListener('click', () => showFolderModal(() => {
-      search = ''; subjectFilter = ''; render();
+      search = ''; subjectFilter = ''; type = ''; sort = 'recent'; save(); render();
     }, subjectFilter === uncategorized ? '' : subjectFilter));
     container.querySelector('#btn-add-resource').addEventListener('click', () => showAddResourceModal(() => {
-      subjectFilter = ''; search = ''; collapsed.clear(); render();
+      subjectFilter = ''; search = ''; type = ''; sort = 'recent'; collapsed.clear(); save(); render();
     }, subjectFilter === uncategorized ? '' : subjectFilter));
   }
   render();
+  if (new URLSearchParams(location.hash.split('?')[1]).has('add')) {
+    history.replaceState(history.state, '', '#resources');
+    container.querySelector('#btn-add-resource').click();
+  }
+  return () => { disposed = true; };
 }
 
 function showMoveResourceModal(resource, onComplete) {
@@ -204,7 +271,7 @@ function showAddResourceModal(onComplete, selectedSubjectId = '') {
   const modalHtml = `
     <dialog class="modal" id="resource-modal">
       <div class="modal-header">
-        <h3>Add Resource / External Link</h3>
+        <h3>Add resource</h3>
         <button class="btn btn-ghost btn-sm" id="close-res-modal">\u2715</button>
       </div>
       <div class="modal-body">

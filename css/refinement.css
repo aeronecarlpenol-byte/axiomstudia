@@ -305,7 +305,6 @@ html[data-theme="light"] .dash-stat-box:nth-child(4) { background: #fff2e7; bord
 .dash-panel-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .dash-priority-list, .dash-deadline-list { max-height: 26rem; overflow-y: auto; }
 .dash-priority-list > *, .dash-deadline-list > * { flex-shrink: 0; }
-.dash-priority-count { color: var(--accent-primary); background: var(--accent-primary-alpha); padding: 4px 8px; border-radius: 99px; font-size: .66rem; font-weight: 650; white-space: nowrap; }
 .dash-priority-list, .dash-deadline-list { display: flex; flex-direction: column; gap: 8px; }
 .dash-priority-item, .dash-deadline-item {
   display: flex;
@@ -330,7 +329,6 @@ html[data-theme="light"] .dash-stat-box:nth-child(4) { background: #fff2e7; bord
 .task-status-chip, .dash-deadline-tag { border-radius: 6px; font-size: .62rem; font-weight: 700; letter-spacing: .04em; }
 .chip-overdue, .chip-due-today { animation: none !important; }
 .dash-priorities-empty, .dash-deadlines-empty { padding: 24px 12px; color: var(--text-muted); text-align: center; font-size: .82rem; }
-.dash-empty-icon { display: grid; place-items: center; width: 42px; height: 42px; margin: 0 auto 10px; border-radius: 50%; background: rgba(73,185,139,.12); color: #8cd9b4; font-size: 1.25rem; }
 .dash-empty-title { color: var(--text-primary); font-size: .95rem; font-weight: 700; }
 .dash-empty-sub { max-width: 360px; margin: 5px auto 0; font-size: .78rem; }
 .dash-deadline-badge-col { flex: none; }

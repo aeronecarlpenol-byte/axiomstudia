@@ -8,6 +8,8 @@ const icons = {
   Focus: 'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5',
   Options: 'M5 12h.2M12 12h.2M19 12h.2',
   Notes: 'M3 4h18v16H3zM14 4v16',
+  Navigation: 'M3 5h18M3 12h18M3 19h18',
+  Search: 'M16 16l5 5 M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0',
   Back: 'M20 12H4m7-7-7 7 7 7',
 };
 function icon(name) {
@@ -46,7 +48,7 @@ export function mountDesk(container, ctx) {
     start = $('#ws-btn-start-pause');
 
   bar.innerHTML =
-    icon('Back') +
+    icon('Back') + icon('Navigation') +
     '<span class="desk-title"></span><button class="tool" id="desk-time" title="Timer settings"></button>' +
     icon('Notes') +
     icon('Focus') +
@@ -56,14 +58,28 @@ export function mountDesk(container, ctx) {
   $('.desk-title').textContent = resource ? ' /  ' + resource.title : '';
   $('.desk-title').title = resource?.title || '';
   $('#desk-time').after(start);
-  tool('Back').onclick = () => (location.hash = 'dashboard');
+  const previous = history.state?.from;
+  const destination = [...document.querySelectorAll('#desktop-navigation a')].find(link => link.hash === '#' + previous);
+  tool('Back').title = 'Back to ' + (destination?.title || (previous ? 'previous page' : 'Dashboard'));
+  tool('Back').setAttribute('aria-label', tool('Back').title);
+  tool('Navigation').setAttribute('aria-haspopup', 'dialog');
+  tool('Back').onclick = () => {
+    if (previous && previous !== 'subjects') history.back();
+    else location.replace('#dashboard');
+  };
   layout.insertAdjacentHTML(
     'afterbegin',
     '<nav class="desk-rail">' +
       icon('Resources') +
-      icon('Tasks') +
+      icon('Tasks') + icon('Search') +
       '</nav><aside class="desk-drawer" hidden><header><strong></strong><button class="tool" id="pin">Pin</button><button class="tool" id="dismiss" aria-label="Close drawer">×</button></header></aside>',
   );
+  for (const name of ['Resources', 'Tasks', 'Search', 'Focus', 'Notes']) {
+    const label = document.createElement('span');
+    label.textContent = name;
+    tool(name).append(label);
+  }
+  tool('Search').setAttribute('aria-haspopup', 'dialog');
   const drawer = $('.desk-drawer');
   drawer.insertAdjacentHTML(
     'beforeend',
@@ -102,7 +118,12 @@ export function mountDesk(container, ctx) {
     $('#reading').value = localStorage.getItem('desk-reading') || 16;
     root.style.setProperty('--reading', $('#reading').value + 'px');
     document.body.classList.toggle('immersed', !!state.focus);
-    tool('Focus').title = state.focus ? 'Exit focus' : 'Focus';
+    tool('Focus').title = state.focus ? 'Exit Focus Mode' : 'Focus Mode';
+    tool('Focus').setAttribute('aria-pressed', String(!!state.focus));
+    tool('Notes').title = view === 'material' ? 'Show notes' : view === 'notes' ? 'Show materials' : 'Hide notes';
+    tool('Notes').setAttribute('aria-label', tool('Notes').title);
+    tool('Focus').querySelector('span').textContent = state.focus ? 'Exit focus' : 'Focus';
+    tool('Notes').querySelector('span').textContent = view === 'notes' ? 'Materials' : 'Notes';
     tool('Focus').setAttribute('aria-label', tool('Focus').title);
     if (!opened || drawer.classList.contains('pinned')) show(null);
     requestAnimationFrame(() => {
@@ -179,7 +200,7 @@ export function mountDesk(container, ctx) {
     drawer.hidden = !opened;
     $('#pin').hidden = !wide.matches || opened !== 'Resources';
     $('#pin').textContent = pinned ? 'Unpin' : 'Pin';
-    $('.desk-drawer strong').textContent = opened || '';
+    $('.desk-drawer strong').textContent = opened === 'Resources' ? 'Subject resources' : opened || '';
     for (const [key, panel] of Object.entries(panels)) {
       panel.hidden = opened !== key;
       (tool(key) || $('#desk-time')).setAttribute('aria-expanded', String(opened === key));
@@ -242,6 +263,7 @@ export function mountDesk(container, ctx) {
     '<summary>Break timer</summary><label>Minutes<input type="number" min="1" max="60" value="5"></label>';
   const minutes = breakControls.querySelector('input');
   minutes.value = localStorage.getItem('desk-break') || 5;
+  let breakTick;
   const rest = action('Start break', () => {
     if (state.until) {
       state.until = null;
@@ -251,26 +273,24 @@ export function mountDesk(container, ctx) {
       state.until = Date.now() + Number(minutes.value) * 60000;
     }
     updateBreak();
+    sync();
   });
   function updateBreak() {
+    clearTimeout(breakTick);
     if (!state.until) return (rest.textContent = 'Start break');
     const left = Math.ceil((state.until - Date.now()) / 1000);
     if (left <= 0 || timer.state === 'running') {
       if (left <= 0) window.showToast?.('Break complete');
       state.until = null;
       rest.textContent = 'Start break';
-    } else
+    } else {
+      breakTick = setTimeout(() => { updateBreak(); sync(); }, 1000);
       rest.textContent = 'End break · ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
+    }
   }
   breakControls.append(rest);
   panels.Timer.append(breakControls);
-  const tick = setInterval(() => {
-    if (state.until) {
-      updateBreak();
-      sync();
-    }
-  }, 1000);
-  signal.addEventListener('abort', () => clearInterval(tick));
+  signal.addEventListener('abort', () => clearTimeout(breakTick));
   const taskSelect = document.createElement('select');
   taskSelect.setAttribute('aria-label', 'Associated task');
   function refresh() {
@@ -296,7 +316,7 @@ export function mountDesk(container, ctx) {
   function tasks() {
     const host = panels.Tasks;
     host.replaceChildren(
-      action('+ New task', () =>
+      action('+ Add task', () =>
         showCreateTaskModal(() => {
           refresh();
           tasks();
@@ -405,7 +425,6 @@ export function mountDesk(container, ctx) {
   }
   function setupLibrary() {
     const host = panels.Resources;
-    $('#btn-add-resource-empty')?.addEventListener('click', () => $('#btn-add-resource').click());
     host.removeAttribute('data-collapsed');
     host.insertAdjacentHTML(
       'afterbegin',
@@ -469,11 +488,6 @@ export function mountDesk(container, ctx) {
         if (f) for (const select of host.querySelectorAll('select')) select.add(new Option(f.title, f.id));
       }),
     );
-    $('#btn-add-resource').addEventListener('click', () => {
-      material();
-      $('.ws-resource-picker-inner').hidden = false;
-      $('.desk-empty').hidden = true;
-    });
     const inner = $('.ws-resource-picker-inner');
     inner.before(Object.assign(document.createElement('div'), { className: 'desk-empty' }));
     const empty = $('.desk-empty');
@@ -482,10 +496,14 @@ export function mountDesk(container, ctx) {
       action('+ Add resource', () => $('#btn-add-resource').click()),
     );
     inner.hidden = true;
-    $('#ws-change-resource')?.addEventListener('click', () => {
+    function addResource() {
+      material();
       inner.hidden = false;
       empty.hidden = true;
-    });
+      ctx.showResourcePicker(true);
+    }
+    $('#btn-add-resource').onclick = addResource;
+    $('#ws-change-resource')?.addEventListener('click', addResource);
     if (!resource) {
       const cancel = $('#ws-resource-cancel');
       cancel.hidden = false;
@@ -515,6 +533,8 @@ export function mountDesk(container, ctx) {
       tools.classList.remove('floating');
     });
     format.title = 'Formatting';
+    format.setAttribute('aria-label', format.title);
+    $('#ws-notes-status').setAttribute('role', 'status');
     header.append($('#ws-notes-status'), format, extra);
     extra.lastChild.append(
       $('#ws-import-outline'),
@@ -543,7 +563,14 @@ export function mountDesk(container, ctx) {
     );
     for (const cmd of ['undo', 'redo', 'indent', 'outdent', 'removeFormat'])
       extra.lastChild.append(action(cmd === 'removeFormat' ? 'Clear formatting' : cmd, () => exec(cmd)));
-    for (const button of tools.querySelectorAll('[data-format]')) button.title = button.dataset.format;
+    const labels = {
+      bold: 'Bold', italic: 'Italic', underline: 'Underline', formatBlock: 'Heading',
+      insertUnorderedList: 'Bullet list', insertOrderedList: 'Numbered list',
+    };
+    for (const button of tools.querySelectorAll('[data-format]')) {
+      button.title = labels[button.dataset.format] || button.textContent;
+      button.setAttribute('aria-label', button.title);
+    }
     editor.onscroll = () => {
       if (tools.classList.contains('floating')) tools.hidden = true;
     };
@@ -614,7 +641,11 @@ export function mountDesk(container, ctx) {
     const bar = $('#ws-pdf-topbar');
     if (!bar) return;
     const more = menu('Document options');
+    for (const button of bar.querySelectorAll('button[title]')) {
+      if (!button.hasAttribute('aria-label')) button.setAttribute('aria-label', button.title);
+    }
     more.lastChild.append(
+      $('#ws-pdf-thumbs-btn'),
       $('#ws-pdf-fit-page-btn'),
       $('#ws-pdf-reset-zoom-btn'),
       action('Rotate', ctx.rotate),

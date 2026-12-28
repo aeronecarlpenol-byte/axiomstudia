@@ -199,21 +199,18 @@ export function renderDashboard(container) {
               <div>
                 <div class="card-title" style="display: flex; align-items: center; gap: 8px;">
                   Today's Priorities
-                  <span class="dash-priority-count">${priorityTasks.length} pending</span>
                 </div>
               </div>
               <div class="dash-panel-actions">
-                <button class="btn btn-ghost btn-sm" id="btn-dash-add-task">+ New Task</button>
+                <button class="btn btn-ghost btn-sm" id="btn-dash-add-task">+ Add task</button>
                 <a href="#tasks" class="btn btn-secondary btn-sm">All Tasks →</a>
               </div>
             </div>
 
             ${priorityTasks.length === 0 ? `
               <div class="dash-priorities-empty">
-                <div class="dash-empty-icon">✓</div>
                 <div class="dash-empty-title">All caught up for today!</div>
                 <p class="dash-empty-sub">No unfinished tasks are scheduled or due today.</p>
-                <button class="btn btn-secondary btn-sm" id="btn-dash-add-task-empty" style="margin-top: var(--space-2);">+ Add Study Task</button>
               </div>
             ` : `
               <div class="dash-priority-list">
@@ -228,7 +225,7 @@ export function renderDashboard(container) {
                   else if (isDueToday) statusChip = '<span class="task-status-chip chip-due-today">DUE TODAY</span>';
                   else if (task.scheduledToday) statusChip = '<span class="task-status-chip chip-due-today">PLANNED TODAY</span>';
                   else if (isDueTomorrow) statusChip = '<span class="task-status-chip chip-due-tomorrow">TOMORROW</span>';
-                  else statusChip = taskScheduledDate(task) ? '<span class="task-status-chip chip-upcoming">SCHEDULED</span>' : '<span class="task-status-chip chip-upcoming">SCHEDULED</span>';
+                  else statusChip = '<span class="task-status-chip chip-upcoming">SCHEDULED</span>';
 
                   return `
                     <div class="dash-priority-item ${isOverdue ? 'priority-overdue' : ''} ${isDueToday ? 'priority-today' : ''}" data-task-id="${task.id}">
@@ -255,9 +252,6 @@ export function renderDashboard(container) {
                               ${new Date(task.deadline.includes("T")?task.deadline:task.deadline+"T00:00:00").toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
                               ${task.deadline.includes('T') ? new Date(task.deadline).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : ''}
                             </span>
-                          ` : ''}
-                          ${task.estimatedDurationMinutes ? `
-                            <span class="dash-task-est">~${task.estimatedDurationMinutes}m</span>
                           ` : ''}
                         </div>
                       </div>
@@ -311,7 +305,7 @@ export function renderDashboard(container) {
                         </span>
                       </div>
                       <div class="dash-deadline-content">
-                        <div class="dash-deadline-title" title="${escapeText(item.title)}">${escapeText(item.title)}</div>
+                        <a class="dash-deadline-title" href="#calendar?date=${encodeURIComponent(item.deadline.slice(0, 10))}" title="View in Calendar">${escapeText(item.title)}</a>
                         <div class="dash-deadline-sub">
                           <span class="dash-deadline-tag ${item.status}">${label}</span>
                           <span class="dash-deadline-when">${formattedDate} ${formattedTime ? `· ${formattedTime}` : ''}</span>
@@ -349,6 +343,19 @@ export function renderDashboard(container) {
     `;
 
     const picks=recommendations(subjects,activeTasks,exams,focusSessions,db.getGradingSystem(),todayStr);
+    const recent = db.getContinueStudyingDestination();
+    if (recent?.subject && ['recorded', 'session'].includes(recent.source)) {
+      const resource = recent.resource;
+      const seconds = Math.floor(recent.playbackPosition || 0);
+      const position = resource?.type === 'pdf' ? 'Page ' + recent.page :
+        seconds ? Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0') : '';
+      picks.unshift({
+        ...recent, resume: true,
+        reason: [resource?.title || recent.task?.title || 'Last study session', position].filter(Boolean).join(' · '),
+      });
+    }
+    const limit = recent?.subject ? 4 : 3;
+    picks.splice(limit);
     let index=0;
     const next=container.querySelector('#suggest-next');
     next.hidden=!picks.length;
@@ -358,7 +365,10 @@ export function renderDashboard(container) {
       if(!pick)return;
       container.querySelector('#suggest-title').textContent=pick.subject.name||pick.subject.code;
       container.querySelector('#suggest-reason').textContent=pick.reason;
-      container.querySelector('#suggest-start').onclick=()=>{
+      const start = container.querySelector('#suggest-start');
+      start.textContent = pick.resume ? 'Continue studying' : 'Start studying';
+      start.onclick=()=>{
+        if (pick.resource) sessionStorage.setItem('axiom_target_resource_id',pick.resource.id);
         sessionStorage.setItem('axiom_target_subject_id',pick.subject.id);
         if(pick.task)sessionStorage.setItem('axiom_target_task_id',pick.task.id);
       };
@@ -368,6 +378,7 @@ export function renderDashboard(container) {
         next.hidden=true;
         container.querySelector('#suggest-title').textContent='Workspace';
         container.querySelector('#suggest-reason').textContent='';
+        container.querySelector('#suggest-start').textContent='Start studying';
         container.querySelector('#suggest-start').onclick=null;
       }else {index=(index+1)%picks.length;suggest()}
     };
@@ -379,7 +390,6 @@ export function renderDashboard(container) {
     // Add Task Buttons
     const openAddTask = () => showCreateTaskModal(render);
     container.querySelector('#btn-dash-add-task')?.addEventListener('click', openAddTask);
-    container.querySelector('#btn-dash-add-task-empty')?.addEventListener('click', openAddTask);
 
     // Task Checkbox: Complete Task from Dashboard
     container.querySelectorAll('[data-action="dash-toggle-task"]').forEach(btn => {

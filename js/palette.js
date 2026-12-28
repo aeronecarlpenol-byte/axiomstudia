@@ -6,6 +6,7 @@ export function mountPalette(router) {
   for (const a of links) a.title = a.getAttribute('aria-label') || a.textContent.trim();
   const dialog = document.createElement('dialog');
   dialog.className = 'modal palette';
+  dialog.setAttribute('aria-label', 'Search Axiom Studia');
   dialog.innerHTML =
     '<input type="search" placeholder="Search pages, subjects, tasks, resources and notes" aria-label="Search workspace"><div></div>';
   document.body.append(dialog);
@@ -21,48 +22,70 @@ export function mountPalette(router) {
   function open() {
     if (document.querySelector('dialog[open]') || document.body.classList.contains('setup-required')) return;
     const entries = [];
-    function add(label, run, extra = '') {
-      entries.push({ label, run, search: (label + ' ' + extra).toLowerCase() });
+    function add(label, run, extra = '', group = 'Action') {
+      entries.push({ label, group, run, search: (group + ' ' + label + ' ' + extra).toLowerCase() });
     }
-    add('New task', () => showCreateTaskModal(() => router.handleRoute()));
-    links.forEach((a) => add(a.title, () => go(a.hash)));
-    add('Mind map', () => go('#mind'));
-    for (const s of db.getSubjects()) {
-      add('Study · ' + s.name, () => go('#subjects', s.id), s.code);
-      const note = db.getTopics(s.id).find((n) => n.kind === 'document');
+    add('Add task', () => showCreateTaskModal(() => router.handleRoute()));
+    add('Add resource', () => go('#resources?add=1'));
+    const recent = db.getStudyActivity();
+    if (recent?.subjectId && db.getSubjectById(recent.subjectId)) {
+      add('Continue studying', () => go('#subjects', recent.subjectId, db.getLastResourceId(recent.subjectId)));
+    }
+    links.forEach(a => add(a.title, () => go(a.hash), '', 'Page'));
+    const subjects = db.getSubjects();
+    const subjectNames = new Map(subjects.map(s => [s.id, s.code || s.name]));
+    const context = record => [record.title, subjectNames.get(record.subjectId)].filter(Boolean).join(' · ');
+    for (const s of subjects) {
+      add(s.name, () => go('#subjects', s.id), s.code, 'Subject');
+    }
+    const notes = new Map();
+    for (const topic of db.getTopics()) {
+      if (topic.kind === 'document' && !notes.has(topic.subjectId)) notes.set(topic.subjectId, topic);
+    }
+    for (const s of subjects) {
+      const note = notes.get(s.id);
       add(
-        'Notes · ' + s.name,
+        [s.name, note?.name].filter(Boolean).join(' · '),
         () => go('#subjects', s.id, null, true),
-        [s.code, note?.name, note?.content?.replace(/<[^>]+>/g, ' ')].join(' '),
+        [s.code, note?.name, note?.content?.replace(/<[^>]+>/g, ' '), 'notes'].join(' '), 'Notes',
       );
     }
     for (const event of db.getExams()) {
       const subject = db.getSubjectById(event.subjectId);
       add(
-        'Event · ' + event.title,
+        context(event),
         () => go('#calendar?edit=1&exam=' + encodeURIComponent(event.id)),
-        [event.date, subject?.name, subject?.code].join(' '),
+        [event.date, subject?.name, subject?.code].join(' '), 'Event',
       );
     }
+    for (const event of [...db.getAcademicEvents(), ...db.getGradeDeadlines(), ...db.getHolidays()]) {
+      const day = (event.startDate || event.date)?.slice(0, 10);
+      if (day && event.name) add(event.name, () => go('#calendar?date=' + encodeURIComponent(day)), day, 'Calendar');
+    }
     for (const t of db.getTasks())
-      add('Task · ' + t.title, () => showEditTaskModal(t, () => router.handleRoute()));
+      add(context(t), () => showEditTaskModal(t, () => router.handleRoute()), t.deadline, 'Task');
     for (const r of db.getResources())
-      add('Resource · ' + r.title, () =>
-        r.subjectId ? go('#subjects', r.subjectId, r.id) : go('#resources'),
+      add(context(r), () =>
+        r.subjectId ? go('#subjects', r.subjectId, r.id) : go('#resources'), r.type, 'Resource',
       );
     function filter() {
       list.replaceChildren();
-      for (const result of entries.filter((e) => e.search.includes(input.value.toLowerCase().trim()))) {
+      const query = input.value.toLowerCase().trim();
+      for (const result of entries) {
+        if (!result.search.includes(query)) continue;
         const b = document.createElement('button');
         b.className = 'btn btn-ghost';
-        b.textContent = result.label;
+        const group = document.createElement('span');
+        group.className = 'result-group';
+        group.textContent = result.group + ' · ';
+        b.append(group, result.label);
         b.onclick = () => {
           dialog.close();
           result.run();
         };
         list.append(b);
       }
-      if (!list.children.length) list.textContent = 'No matches';
+      if (!list.children.length) list.textContent = 'No matches. Try a subject code or a shorter title.';
     }
     input.oninput = filter;
     input.value = '';
@@ -100,6 +123,7 @@ export function mountPalette(router) {
   search.setAttribute('aria-label', search.title);
   search.innerHTML =
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg><span>Search　 Ctrl K</span>';
+  document.getElementById('mobile-search').onclick = open;
   search.onclick = open;
   links[0].before(search);
 }

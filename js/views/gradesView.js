@@ -384,6 +384,7 @@ export function renderGrades(container) {
                         title="Click to edit description"
                       />
                       <div class="grade-subject-actions">
+                        <a class="btn btn-ghost btn-sm" href="#subjects" data-study-subject="${encodeURIComponent(s.id)}">Study</a>
                         <button type="button" class="btn btn-ghost btn-sm" data-edit-subject="${s.id}" aria-label="Edit subject details for ${escapeAcademic(s.code || s.name || 'Subject')}">Edit details</button>
                         <button type="button" class="btn btn-ghost btn-sm" data-remove-subject="${s.id}" aria-label="Remove subject ${escapeAcademic(s.name || s.code || 'Subject')}">Remove Subject</button>
                         <label><input type="checkbox" data-include-subject="${s.id}" ${s.excludeFromGWA !== true ? 'checked' : ''}> Include in GWA</label>

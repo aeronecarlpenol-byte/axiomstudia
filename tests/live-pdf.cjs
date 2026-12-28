@@ -63,7 +63,10 @@ const seed = {
     await page.click('#desktop-navigation [data-navigation-toggle=hide]');
     await page.screenshot({path:(process.env.AXIOM_SHOTS||require('node:os').tmpdir())+'/collapsed.png'});
     await page.setViewportSize({width:390,height:844});
+    assert.equal(await page.locator('.mobile-nav').isVisible(), true);
+    await page.setViewportSize({width:1366,height:768});
     await page.click('[data-navigation-toggle=show]:visible');
+    await page.setViewportSize({width:390,height:844});
     await page.click('.mobile-nav-item[href="#calendar"]');
     await page.click('#calendar-add-exam');
     await page.fill('#exam-title','Study meeting');

@@ -241,16 +241,14 @@ export const cloudSync = new CloudSync();
 export function mountCloudStatus(parent) {
   const element = document.createElement('div');
   element.className = 'cloud-status';
-  element.innerHTML = '<span role="status" aria-live="polite"></span> <button class="btn btn-ghost btn-sm" type="button" hidden>Retry</button><small style="display:block;max-width:420px" hidden></small>';
+  element.innerHTML = '<span role="status" aria-live="polite"></span> <button class="btn btn-ghost btn-sm" type="button" hidden>Retry</button>';
   parent.append(element);
   element.querySelector('button').onclick = () => cloudSync.status === 'conflict' ? reviewCloudConflict() : cloudSync.retry();
   return cloudSync.subscribe(sync => {
-    const labels = { setup: 'Cloud setup pending · work kept in this browser', saving: 'Saving…', saved: 'Saved to cloud', retry: 'Changes waiting · retry', conflict: 'Sync needs review' };
+    const labels = { setup: 'Cloud setup pending · work kept in this browser', saving: 'Saving…', saved: 'Saved to cloud', retry: 'Sync pending', conflict: 'Sync needs review' };
     element.querySelector('button').textContent = sync.status === 'conflict' ? 'Review changes' : 'Retry';
     element.querySelector('span').textContent = labels[sync.status];
-    element.title = sync.message;
-    element.querySelector('small').textContent = sync.message;
-    element.querySelector('small').hidden = !sync.message;
+    element.title = sync.status === 'retry' ? 'Check your connection, then retry syncing.' : labels[sync.status];
     element.querySelector('button').hidden = !['retry', 'conflict'].includes(sync.status);
   });
 }

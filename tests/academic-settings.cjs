@@ -113,7 +113,8 @@ const seed = {
       await screenshot('workspace-' + width);
       if (width <= 640) {
         await page.click('[data-tool=Back]');
-        await page.locator('.mobile-nav a[href="#grades"]').click();
+        await page.click('#mobile-nav-more-trigger');
+        await page.locator('.mobile-more-links a[href="#grades"]').click();
         await page.locator('[data-academic-semester]').waitFor({state:'attached'});
         await page.locator('#mobile-nav-more-trigger').click();
         await page.locator('.mobile-more-links a[href="#settings"]').click();

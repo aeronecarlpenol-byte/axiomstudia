@@ -6,11 +6,13 @@ import { db } from '../db.js';
 import { timer } from '../timer.js';
 import { floatingTimer } from '../floatingTimer.js';
 import { durationPickerMarkup, mountDurationPicker } from '../durationPicker.js';
-import { JustStartEngine } from '../just-start.js';
+import {
+  detectedLinkLabel, prepareStudyLink, resourceVideoId, safeResourceUrl, saveStudyPdf, studyResourceDisplay
+} from '../studyMaterials.js';
 import { mountNotebook } from './notebook.js';
 import { mountDesk } from './desk.js';
 import { savePdfToStorage, getPdfFromStorage, deletePdfFromStorage } from '../pdfStorage.js';
-import { parseYouTubeUrl, parseYouTubeResource, mountYouTubeViewer } from '../youtube.js';
+import { parseYouTubeResource, mountYouTubeViewer } from '../youtube.js';
 import { resolveResourceName } from '../resourceMetadata.js';
 
 // ── PDF Viewer Module-Level State ──────────────────────────────────────────
@@ -44,18 +46,10 @@ const formatVideoTime = seconds => {
   const n = Math.max(0, Math.floor(Number(seconds) || 0));
   return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
 };
-const resourceVideoId = resource => parseYouTubeUrl(resource?.url || resource?.youtubeUrl || '') ||
-  (/^[A-Za-z0-9_-]{11}$/.test(resource?.videoId || '') ? resource.videoId : null);
 const resourcePlaylistId = resource => (/^[A-Za-z0-9_-]{10,100}$/.test(resource?.playlistId || '') ? resource.playlistId : null) ||
   parseYouTubeResource(resource?.url || resource?.youtubeUrl || '')?.playlistId || null;
 const isGenericPlaylistTitle = value => /^youtube playlist(?:\s*[·-].*)?$/i.test(String(value || '').trim());
 const playlistTitleLookups = new Set();
-const safeResourceUrl = value => {
-  try {
-    const url = new URL(value);
-    return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password ? url.href : null;
-  } catch { return null; }
-};
 const embeddableResourceUrl = value => {
   const url = new URL(value);
   const match = url.hostname === 'docs.google.com' && url.pathname.match(/^\/(document|spreadsheets|presentation)\/d\/([^/]+)/);
@@ -245,7 +239,6 @@ export function renderSubjects(container) {
         <!-- ── Top Subject Strip (Compact Command Header) ───────────────────── -->
         <h2 class="ws-page-title">Workspace</h2>
         <header class="ws-top-strip">
-          <div class="ws-top-strip-left">
             <select class="ws-subject-select" id="ws-subject-dropdown" aria-label="Select Subject">
               ${!subjects.length ? '<option value="">General Workspace</option>' : ''}
               ${subjects.map(s => `
@@ -254,23 +247,17 @@ export function renderSubjects(container) {
                 </option>
               `).join('')}
             </select>
-          </div>
-
-          <div class="ws-top-strip-right">
-
-            <button class="btn btn-secondary btn-sm ws-btn-sub-action" id="ws-add-subject">Add Subject</button>
-
-          </div>
+            <button class="btn btn-secondary btn-sm ws-btn-sub-action" id="ws-add-subject">Add subject</button>
         </header>
 
         <!-- ── READER-FIRST TWO-COLUMN WORKSPACE LAYOUT ────────────────────── -->
         <div class="ws-reader-layout" id="ws-reader-layout">
 
           <!-- ── Left Column (~68% width, full height): PDF Reader ─────────── -->
-          <section class="ws-reader-pane" aria-label="Study Viewer">
-            <div class="ws-panel ws-pdf-viewer-panel ${activePlaylistId && videoNavigationHidden ? 'video-navigation-hidden' : ''}" aria-label="Study Viewer" id="ws-pdf-viewer-section" tabindex="-1">
+          <section class="ws-reader-pane" aria-label="Workspace">
+            <div class="ws-panel ws-pdf-viewer-panel ${activePlaylistId && videoNavigationHidden ? 'video-navigation-hidden' : ''}" aria-label="Workspace" id="ws-pdf-viewer-section" tabindex="-1">
               <div class="ws-resource-header resource-navigation">
-                <span class="resource-active-title">${escapeHtml(activeResource?.title || 'Study Viewer')}</span>
+                <span class="resource-active-title">${escapeHtml(activeResource?.title || 'Workspace')}</span>
                 ${activePlaylistId ? `<button type="button" class="btn btn-secondary btn-sm video-navigation-toggle" data-video-nav-toggle aria-expanded="${!videoNavigationHidden}" aria-controls="ws-youtube-playlist" title="${videoNavigationHidden ? 'Show playlist navigation' : 'Hide playlist navigation'}" aria-label="${videoNavigationHidden ? 'Show playlist navigation' : 'Hide playlist navigation'}">${videoNavigationHidden ? 'Show Playlist' : 'Hide Playlist'}</button>` : ''}
                 ${activeResource || pdfIsOpen ? `
                   <details class="ws-viewer-controls" data-viewer-controls>
@@ -281,7 +268,7 @@ export function renderSubjects(container) {
                         <button type="button" class="btn btn-ghost btn-sm" data-viewer-prev aria-label="Previous resource" title="Previous resource (←)">← Previous</button>
                         <button type="button" class="btn btn-ghost btn-sm" data-viewer-next aria-label="Next resource" title="Next resource (→)">Next →</button>
                       ` : ''}
-                      <button type="button" class="btn btn-secondary btn-sm" id="ws-change-resource" aria-controls="ws-resource-picker" aria-expanded="false">Add Resource</button>
+                      <button type="button" class="btn btn-secondary btn-sm" id="ws-change-resource" aria-controls="ws-resource-picker" aria-expanded="false">Add resource</button>
                       <button type="button" class="btn btn-secondary btn-sm" data-viewer-fullscreen aria-label="${viewerFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}" title="${viewerFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}">${viewerFullscreen ? '⛶ Exit Fullscreen' : '⛶ Fullscreen'}</button>
                     </div>
                   </details>
@@ -353,8 +340,8 @@ export function renderSubjects(container) {
                     <button class="ws-pdf-tb-btn" id="ws-pdf-zoom-out-btn" title="Zoom out (- / Ctrl+Wheel)">−</button>
                     <span class="ws-pdf-zoom-label" id="ws-pdf-zoom-label">${Math.round(pdfViewerState.scale * 100)}%</span>
                     <button class="ws-pdf-tb-btn" id="ws-pdf-zoom-in-btn" title="Zoom in (+ / Ctrl+Wheel)">+</button>
-                    <button class="ws-pdf-tb-btn ${pdfViewerState.fitMode === 'width' ? 'active' : ''}" id="ws-pdf-fit-width-btn" title="Fit to width (W)">Fit W</button>
-                    <button class="ws-pdf-tb-btn ${pdfViewerState.fitMode === 'page' ? 'active' : ''}" id="ws-pdf-fit-page-btn" title="Fit full page (P)">Fit P</button>
+                    <button class="ws-pdf-tb-btn ${pdfViewerState.fitMode === 'width' ? 'active' : ''}" id="ws-pdf-fit-width-btn" title="Fit to width (W)">Fit width</button>
+                    <button class="ws-pdf-tb-btn ${pdfViewerState.fitMode === 'page' ? 'active' : ''}" id="ws-pdf-fit-page-btn" title="Fit full page (P)">Fit page</button>
                     <button class="ws-pdf-tb-btn" id="ws-pdf-reset-zoom-btn" title="Reset zoom to 100% (0)">1:1</button>
                   </div>
 
@@ -517,7 +504,7 @@ export function renderSubjects(container) {
             </section>
 
             <section class="ws-panel ws-tab-panel" id="ws-panel-outline" aria-label="Topic Outline">
-              <div class="ws-notes-toolbar"><button class="btn btn-ghost btn-sm" data-format="bold"><b>B</b></button><button class="btn btn-ghost btn-sm" data-format="italic"><i>I</i></button><button class="btn btn-ghost btn-sm" data-format="underline"><u>U</u></button><button class="btn btn-ghost btn-sm" data-format="insertUnorderedList">• List</button><button class="btn btn-ghost btn-sm" data-format="formatBlock" data-value="h2">Heading</button><div class="ws-checklist-control"><button class="ws-checklist-main" id="ws-checklist-toggle" type="button" aria-label="Toggle checklist" title="Checklist" aria-pressed="false"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="m5 13 5 5 9-10M24 14h19M5 34l5 5 9-10M24 35h19"/></svg></button><button class="ws-checklist-menu-toggle" type="button" aria-label="Checklist options" aria-expanded="false" aria-controls="ws-checklist-menu"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5z"/></svg></button><div class="ws-checklist-menu" id="ws-checklist-menu" hidden><button type="button" data-checklist-action="on">Apply checklist</button><button type="button" data-checklist-action="off">Remove checklist</button></div></div><button class="btn btn-secondary btn-sm" id="ws-import-outline">Paste Outline</button><span id="ws-notes-status">Saved</span></div>
+              <div class="ws-notes-toolbar"><button class="btn btn-ghost btn-sm" data-format="bold"><b>B</b></button><button class="btn btn-ghost btn-sm" data-format="italic"><i>I</i></button><button class="btn btn-ghost btn-sm" data-format="underline"><u>U</u></button><button class="btn btn-ghost btn-sm" data-format="insertUnorderedList">• List</button><button class="btn btn-ghost btn-sm" data-format="insertOrderedList">1. List</button><button class="btn btn-ghost btn-sm" data-format="formatBlock" data-value="h2">Heading</button><div class="ws-checklist-control"><button class="ws-checklist-main" id="ws-checklist-toggle" type="button" aria-label="Toggle checklist" title="Checklist" aria-pressed="false"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="m5 13 5 5 9-10M24 14h19M5 34l5 5 9-10M24 35h19"/></svg></button><button class="ws-checklist-menu-toggle" type="button" aria-label="Checklist options" aria-expanded="false" aria-controls="ws-checklist-menu"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5z"/></svg></button><div class="ws-checklist-menu" id="ws-checklist-menu" hidden><button type="button" data-checklist-action="on">Apply checklist</button><button type="button" data-checklist-action="off">Remove checklist</button></div></div><button class="btn btn-secondary btn-sm" id="ws-import-outline">Paste Outline</button><span id="ws-notes-status">Saved</span></div>
               <div id="ws-notes-editor" class="ws-notes-editor" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="Write or paste study notes here…">${subjectTopics.find(t=>t.kind==='document')?.content||''}</div>
               <div class="ws-notes-actions"><button class="btn btn-ghost btn-sm" id="ws-add-topic">+ Add Topic</button></div>
             </section>
@@ -528,14 +515,13 @@ export function renderSubjects(container) {
                 <div class="ws-panel-label ws-resources-title" style="margin:0;">
                   RESOURCES (${subjectResources.length}) <span class="ws-collapse-arrow" id="ws-resources-arrow">▸</span>
                 </div>
-                <button class="btn btn-primary btn-sm" id="btn-add-resource" style="padding:2px 8px; font-size:0.75rem;">+ Add Resource</button>
+                <button class="btn btn-primary btn-sm" id="btn-add-resource" style="padding:2px 8px; font-size:0.75rem;">+ Add resource</button>
               </div>
 
               <div class="ws-resources-body" id="ws-resources-body">
                 ${subjectResources.length === 0 ? `
                   <div class="ws-empty-inline" style="margin-top:var(--space-2);">
-                    <span>No resources stored yet · </span>
-                    <button class="btn-link" id="btn-add-resource-empty">+ Add Resource</button>
+                    No resources yet.
                   </div>
                 ` : `
                   <div class="ws-resource-grid ws-resource-compact-grid">
@@ -583,7 +569,7 @@ export function renderSubjects(container) {
     const picker = container.querySelector('#ws-resource-picker');
     const resourceContent = container.querySelector('#ws-resource-content');
     const changeResource = container.querySelector('#ws-change-resource');
-    const sourceControls = '#ws-subject-dropdown, #ws-change-resource, #ws-choose-image, #ws-image-input, #ws-choose-pdf, #ws-choose-link, #ws-link-form, #ws-resource-pdf-input, #ws-pdf-file-input, #ws-pdf-file-input-empty, #ws-pdf-close-btn, #ws-web-back, #ws-web-previous, #ws-web-next, #ws-web-url, #ws-web-load, #btn-add-resource, #btn-add-resource-empty, [data-edit-resource], [data-delete-resource], [data-open-resource], .ws-resource-card';
+    const sourceControls = '#ws-subject-dropdown, #ws-change-resource, #ws-choose-image, #ws-image-input, #ws-choose-pdf, #ws-choose-link, #ws-link-form, #ws-resource-pdf-input, #ws-pdf-file-input, #ws-pdf-file-input-empty, #ws-pdf-close-btn, #ws-web-back, #ws-web-previous, #ws-web-next, #ws-web-url, #ws-web-load, #btn-add-resource, [data-edit-resource], [data-delete-resource], [data-open-resource], .ws-resource-card';
     const workspaceRoot = container.querySelector('.ws-container');
     const preventSourceSwitch = event => {
       if (!floatingTimer.active || !event.target.closest(sourceControls)) return;
@@ -619,7 +605,6 @@ export function renderSubjects(container) {
       if (show) container.querySelector('#ws-choose-pdf').focus();
       else (container.querySelector('[data-viewer-controls] summary') || container.querySelector('#btn-add-resource'))?.focus();
     }
-    changeResource?.addEventListener('click', () => showResourcePicker(true));
     container.querySelector('#ws-resource-cancel').addEventListener('click', () => showResourcePicker(false));
     container.querySelector('#ws-choose-pdf').addEventListener('click', () => container.querySelector('#ws-resource-pdf-input').click());
     container.querySelector('#ws-resource-pdf-input').addEventListener('change', event => {
@@ -686,18 +671,8 @@ export function renderSubjects(container) {
       render();
     });
 
-    // New Subject
-
-    // Edit Subject Info
     container.querySelector('#ws-add-subject')?.addEventListener('click', addSubject);
 
-    // Add Resource
-    const openAddResource = () => {
-      showResourcePicker(true);
-      picker.scrollIntoView({ block: 'nearest' });
-    };
-    container.querySelector('#btn-add-resource')?.addEventListener('click', openAddResource);
-    container.querySelector('#btn-add-resource-empty')?.addEventListener('click', openAddResource);
     container.querySelectorAll('[data-edit-resource]').forEach(button => button.addEventListener('click', event => {
       event.stopPropagation();
       const resource = subjectResources.find(item => item.id === button.dataset.editResource);
@@ -736,10 +711,6 @@ export function renderSubjects(container) {
       db.setLastResourceId(currentSubject.id, resource.id);
       db.updateResource(resource.id,{lastOpenedAt:new Date().toISOString()});
       db.recordStudyActivity({ type: studyResourceDisplay(resource).icon === '▶' ? 'youtube_watch' : 'resource_open', subjectId: currentSubject.id, subjectCode: currentSubject.code, resourceId: resource.id, pdfFilename: resource.type === 'pdf' ? resource.title : null });
-      if (studyResourceDisplay(resource).icon === '▶') {
-        render();
-        return;
-      }
       if (resource.type !== 'pdf') {
         render();
         return;
@@ -1950,21 +1921,24 @@ export function renderSubjects(container) {
     disposeNotebook=mountNotebook(container,currentSubject);
     updateFocusDisplay();
 
-    // Check if Continue Studying requested auto-opening a resource
+    const generationAtMount = viewGeneration;
+    const restoreResource = resource => requestAnimationFrame(() => {
+      if (generationAtMount === viewGeneration) openResource(resource);
+    });
     const targetResourceId = sessionStorage.getItem('axiom_target_resource_id');
     if (targetResourceId) {
       sessionStorage.removeItem('axiom_target_resource_id');
       const targetRes = (db.getResources() || []).find(r => r.id === targetResourceId);
-      if (targetRes && targetRes.subjectId === currentSubject.id) setTimeout(() => openResource(targetRes), 60);
+      if (targetRes && targetRes.subjectId === currentSubject.id) restoreResource(targetRes);
     } else if (activeResource?.type === 'pdf' && !pdfIsOpen && restoredResourceId !== activeResource.id) {
       restoredResourceId = activeResource.id;
-      setTimeout(() => openResource(activeResource), 60);
+      restoreResource(activeResource);
     }
 
     // Auto-render if PDF is loaded (handles initial load and tab switches without colliding)
     if (pdfIsOpen) {
       setTimeout(async () => {
-        if (!pdfViewerState.pdfDoc) return;
+        if (generationAtMount !== viewGeneration || !pdfViewerState.pdfDoc) return;
         if (pdfViewerState.fitMode === 'width') {
           await applyFitWidth();
         } else if (pdfViewerState.fitMode === 'page') {
@@ -1986,103 +1960,6 @@ export function renderSubjects(container) {
     cleanup();
   };
 }
-// ─────────────────────────────────────────────────────────────────────────────
-//  Focus Modals — embedded so the Subject Workspace cockpit can call them
-// ─────────────────────────────────────────────────────────────────────────────
-
-function showPreStudyMeditationModal(onReadyToStudy) {
-  let secondsLeft = 120;
-  let interval = null;
-  const modalHtml = `
-    <dialog class="modal" id="pre-med-dialog">
-      <div class="modal-header">
-        <h3>2-Minute Settle In</h3>
-        <button class="btn btn-ghost btn-sm" id="close-pre-med-btn">✕</button>
-      </div>
-      <div class="modal-body" style="text-align:center; padding:var(--space-8) var(--space-4);">
-        <p style="font-size:0.95rem; color:var(--text-secondary); margin-bottom:var(--space-4);">
-          Clear distractions. Close unnecessary browser tabs. Take steady, calm breaths.
-        </p>
-        <div style="font-family:var(--font-mono); font-size:3rem; font-weight:700; color:var(--accent-primary); margin:var(--space-4) 0;" id="pre-med-timer">
-          02:00
-        </div>
-        <p style="font-size:0.85rem; color:var(--text-muted); font-style:italic;">
-          "The mind is not a vessel to be filled, but a fire to be kindled."
-        </p>
-      </div>
-      <div class="modal-footer" style="justify-content:space-between;">
-        <button class="btn btn-ghost" id="pre-med-skip-btn">Skip to Study</button>
-        <button class="btn btn-primary" id="pre-med-ready-btn">I'm Ready</button>
-      </div>
-    </dialog>
-  `;
-  const existing = document.getElementById('pre-med-dialog');
-  if (existing) existing.remove();
-  document.body.insertAdjacentHTML('beforeend', modalHtml);
-  const dialog = document.getElementById('pre-med-dialog');
-  dialog.showModal();
-  const timerDisplay = dialog.querySelector('#pre-med-timer');
-  interval = setInterval(() => {
-    secondsLeft--;
-    const m = Math.floor(secondsLeft / 60);
-    const s = secondsLeft % 60;
-    if (timerDisplay) timerDisplay.textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
-    if (secondsLeft <= 0) { clearInterval(interval); close(); onReadyToStudy(); }
-  }, 1000);
-  const close = () => { clearInterval(interval); dialog.close(); dialog.remove(); };
-  dialog.querySelector('#close-pre-med-btn').addEventListener('click', close);
-  dialog.querySelector('#pre-med-skip-btn').addEventListener('click', () => { close(); onReadyToStudy(); });
-  dialog.querySelector('#pre-med-ready-btn').addEventListener('click', () => { close(); onReadyToStudy(); });
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-//  Modal: Add Resource (with PDF file upload support)
-// ─────────────────────────────────────────────────────────────────────────────
-function studyResourceDisplay(resource) {
-  const parsed = parseYouTubeResource(resource.url || resource.youtubeUrl || '');
-  if (resource.type === 'image') return { label: 'Image', icon: '🖼' };
-  if (resource.type === 'pdf') return { label: 'PDF', icon: '📄' };
-  if (resource.playlistId || parsed?.playlistId || ['playlist', 'youtube_playlist'].includes(resource.type)) return { label: 'YouTube Playlist', icon: '▶' };
-  if (resourceVideoId(resource) || ['youtube', 'youtube_video'].includes(resource.type)) {
-    const original = resource.url || resource.youtubeUrl || '';
-    const short = parsed && new URL(safeResourceUrl(original) || 'https://' + original).pathname.startsWith('/shorts/');
-    return { label: short ? 'YouTube Short' : 'YouTube Video', icon: '▶' };
-  }
-  return { label: 'Website', icon: '🔗' };
-}
-
-function detectedLinkLabel(value) {
-  const url = value.trim();
-  return safeResourceUrl(url) || parseYouTubeResource(url) ? studyResourceDisplay({ url }).label : '';
-}
-
-async function prepareStudyLink(subjectId, value, name = '') {
-  const original = value.trim();
-  const parsed = parseYouTubeResource(original);
-  const url = safeResourceUrl(original) || (parsed ? safeResourceUrl('https://' + original) : null);
-  if (!url) throw new Error('Enter a valid HTTP or HTTPS link.');
-  const domain = new URL(url).hostname.replace(/^www\./, '');
-  const type = parsed?.playlistId ? 'youtube_playlist' : parsed?.videoId ? 'youtube_video' : 'website';
-  const title = await resolveResourceName({ customName: name, url });
-  return { ...parsed, title, type, url: safeResourceUrl(original) ? original : url, domain, subjectId, dateAdded: new Date().toISOString() };
-}
-
-async function saveStudyPdf(subjectId, file) {
-  if (!file || !(await file.slice(0, 1024).text()).includes('%PDF-')) throw new Error('Choose a valid PDF file.');
-  const hash = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
-  const fingerprint = [...new Uint8Array(hash)].map(byte => byte.toString(16).padStart(2, '0')).join('');
-  const existing = db.getResources().find(resource => resource.subjectId === subjectId && resource.pdfFingerprint === fingerprint);
-  if (existing && await getPdfFromStorage(existing.pdfStorageId || existing.id)) return existing;
-  const pdfStorageId = existing ? existing.pdfStorageId || existing.id : 'subject-pdf-' + crypto.randomUUID();
-  if (!await savePdfToStorage(pdfStorageId, file, file.name)) throw new Error('The PDF could not be saved on this device.');
-  if (existing) return existing;
-  const resource = db.addResource({
-    subjectId, type: 'pdf', title: file.name, pdfFileName: file.name, hasPdfFile: true, pdfStorageId,
-    pdfFingerprint: fingerprint, dateAdded: new Date().toISOString()
-  });
-  if (resource.pdfStorageId !== pdfStorageId) await deletePdfFromStorage(pdfStorageId);
-  return resource;
-}
 
 function showAddWorkspaceSubject(onComplete) {
   const dialog = document.createElement('dialog');
@@ -2090,7 +1967,7 @@ function showAddWorkspaceSubject(onComplete) {
   dialog.setAttribute('aria-labelledby', 'ws-add-subject-title');
   dialog.innerHTML = `
     <form>
-      <div class="modal-header"><h3 id="ws-add-subject-title">Add Subject</h3></div>
+      <div class="modal-header"><h3 id="ws-add-subject-title">Add subject</h3></div>
       <div class="modal-body">
         <label class="form-group">
           <span class="form-label">Subject name</span>
@@ -2100,7 +1977,7 @@ function showAddWorkspaceSubject(onComplete) {
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary">Cancel</button>
-        <button type="submit" class="btn btn-primary">Add Subject</button>
+        <button type="submit" class="btn btn-primary">Add subject</button>
       </div>
     </form>`;
   document.body.append(dialog);

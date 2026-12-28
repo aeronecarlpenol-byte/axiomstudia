@@ -131,36 +131,54 @@ class FocusApp {
       }
     });
 
-    const openMobileMore = () => {
-      const dialog = document.getElementById('mobile-more-dialog');
-      if (dialog) dialog.showModal();
+    const dialog = document.getElementById('mobile-more-dialog');
+    const menu = dialog.querySelector('nav');
+    const primary = new Set([...document.querySelectorAll('.mobile-nav a')].map(link => link.hash));
+    const openNavigation = (workspace) => {
+      document.getElementById('mobile-more-title').textContent = workspace ? 'Navigation' : 'More';
+      menu.replaceChildren();
+      for (const link of document.querySelectorAll('#desktop-navigation a.nav-item')) {
+        if (workspace ? link.hash === '#subjects' : primary.has(link.hash)) continue;
+        const item = link.cloneNode(true);
+        item.className = '';
+        item.dataset.mobileRoute = '';
+        menu.append(item);
+      }
+      dialog.showModal();
     };
-    document.getElementById('mobile-more-trigger')?.addEventListener('click', openMobileMore);
-    document.getElementById('mobile-nav-more-trigger')?.addEventListener('click', openMobileMore);
-    document.getElementById('close-mobile-more')?.addEventListener('click', () => {
-      document.getElementById('mobile-more-dialog')?.close();
+    document.getElementById('mobile-nav-more-trigger').onclick = () => openNavigation(false);
+    document.addEventListener('click', event => {
+      const subject = event.target.closest('a[data-study-subject]');
+      if (subject) sessionStorage.setItem('axiom_target_subject_id', decodeURIComponent(subject.dataset.studySubject));
+      if (event.target.closest('[data-tool="Navigation"]')) openNavigation(true);
+      if (event.target.closest('[data-tool="Search"]')) document.querySelector('.palette-launch').click();
     });
-    document.querySelectorAll('[data-mobile-route]').forEach(link => {
-      link.addEventListener('click', () => document.getElementById('mobile-more-dialog')?.close());
-    });
+    dialog.onclick = event => {
+      if (event.target === dialog || event.target.closest('a, #close-mobile-more')) dialog.close();
+    };
   }
 
   setupNavigationToggle() {
     const storageKey = 'axiom_navigation_hidden';
-    const buttons = document.querySelectorAll('[data-navigation-toggle]');
-    try {
-      document.body.classList.toggle('navigation-hidden', localStorage.getItem(storageKey) === '1');
-    } catch { /* Keep navigation visible if storage is unavailable. */ }
-    for (const button of buttons) {
-      button.addEventListener('click', () => {
-        const hidden = button.dataset.navigationToggle === 'hide';
-        document.body.classList.toggle('navigation-hidden', hidden);
-        const nextAction = hidden ? 'show' : 'hide';
-        const navigation = button.getAttribute('aria-controls');
-        document.querySelector(`[data-navigation-toggle="${nextAction}"][aria-controls="${navigation}"]`)?.focus();
-        try { localStorage.setItem(storageKey, hidden ? '1' : '0'); } catch { /* The toggle still works for this page. */ }
-      });
+    const button = document.querySelector('[data-navigation-toggle]');
+    const desktop = matchMedia('(min-width: 901px)');
+    let compact = false;
+    try { compact = localStorage.getItem(storageKey) === '1'; } catch {}
+    function apply() {
+      const collapsed = desktop.matches && compact;
+      document.body.classList.toggle('navigation-hidden', collapsed);
+      button.dataset.navigationToggle = collapsed ? 'show' : 'hide';
+      button.title = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
+      button.setAttribute('aria-label', button.title);
+      button.setAttribute('aria-expanded', String(!collapsed));
     }
+    apply();
+    desktop.addEventListener('change', apply);
+    button.onclick = () => {
+      compact = !compact;
+      apply();
+      try { localStorage.setItem(storageKey, compact ? '1' : '0'); } catch {}
+    };
   }
 
   setupDialogFallback() {

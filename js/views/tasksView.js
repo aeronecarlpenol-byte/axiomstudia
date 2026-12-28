@@ -42,14 +42,14 @@ function getStatusChipHtml(task) {
 
 const escapeTask = value => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 
-export function renderTasks(container) {
-  let filterSubject = 'all';
-  let filterStatus = 'all';
-  let filterPriority = 'all';
-  let filterType = 'all';
-  let hideCompleted = false;
+export function renderTasks(container, view = {}) {
+  let filterSubject = view.filterSubject ?? 'all';
+  let filterStatus = view.filterStatus ?? 'all';
+  let filterPriority = view.filterPriority ?? 'all';
+  let filterType = view.filterType ?? 'all';
 
   function render() {
+    Object.assign(view, { filterSubject, filterStatus, filterPriority, filterType });
     const subjects = db.getSubjects();
     let tasks = db.getTasks();
 
@@ -59,13 +59,16 @@ export function renderTasks(container) {
       tasks = tasks.filter(t => t.status !== 'completed');
     } else if (filterStatus === 'overdue') {
       tasks = tasks.filter(t => db.getTaskDeadlineStatus(t) === 'overdue' && t.status !== 'completed');
+    } else if (filterStatus === 'today' || filterStatus === 'upcoming') {
+      const today = db.getTodayDate();
+      tasks = tasks.filter(task => {
+        const date = task.deadline?.slice(0, 10) || taskScheduledDate(task);
+        return task.status !== 'completed' && (filterStatus === 'today' ? date === today : date > today);
+      });
     } else if (filterStatus === 'scheduled') {
       tasks = tasks.filter(t => t.status !== 'completed' && !!taskScheduledDate(t));
     } else if (filterStatus !== 'all') {
       tasks = tasks.filter(t => t.status === filterStatus);
-    }
-    if (hideCompleted) {
-      tasks = tasks.filter(t => t.status !== 'completed');
     }
     if (filterPriority !== 'all') tasks = tasks.filter(t => t.priority === filterPriority);
     if (filterType !== 'all') tasks = tasks.filter(t => (t.taskType || 'assignment') === filterType);
@@ -102,7 +105,7 @@ export function renderTasks(container) {
       <!-- Toolbar -->
       <div class="tasks-toolbar">
         <div>
-          <h2>Academic Tasks</h2>
+          <h2>Tasks</h2>
           <p style="font-size: 0.82rem; color:var(--text-muted);">
             ${totalTasks.length - completedCount} active · ${completedCount} completed · ${overdueCount > 0 ? `<span style="color:var(--accent-rose);">${overdueCount} overdue</span>` : '0 overdue'}
           </p>
@@ -114,7 +117,7 @@ export function renderTasks(container) {
           ${totalTasks.length?'</div></details>':''}
           <button class="btn btn-primary" id="btn-create-task">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-            New Task
+            Add task
           </button>
         </div>
       </div>
@@ -130,12 +133,14 @@ export function renderTasks(container) {
           <label class="sr-only" for="filter-status">Filter tasks by status</label>
           <select id="filter-status" aria-label="Filter tasks by status" style="font-size:0.82rem; padding:4px 8px;">
             <option value="all" ${filterStatus === 'all' ? 'selected' : ''}>All Statuses</option>
-            <option value="active" ${filterStatus === 'active' ? 'selected' : ''}>⚡ Active Only (Hide Done)</option>
-            <option value="overdue" ${filterStatus === 'overdue' ? 'selected' : ''}>🔴 Overdue</option>
+            <option value="active" ${filterStatus === 'active' ? 'selected' : ''}>Active only</option>
+            <option value="overdue" ${filterStatus === 'overdue' ? 'selected' : ''}>Overdue</option>
+            <option value="today" ${filterStatus === 'today' ? 'selected' : ''}>Due today</option>
+            <option value="upcoming" ${filterStatus === 'upcoming' ? 'selected' : ''}>Upcoming</option>
             <option value="scheduled" ${filterStatus === 'scheduled' ? 'selected' : ''}>Scheduled</option>
             <option value="not_started" ${filterStatus === 'not_started' ? 'selected' : ''}>Not Started</option>
             <option value="in_progress" ${filterStatus === 'in_progress' ? 'selected' : ''}>In Progress</option>
-            <option value="completed" ${filterStatus === 'completed' ? 'selected' : ''}>✓ Completed</option>
+            <option value="completed" ${filterStatus === 'completed' ? 'selected' : ''}>Completed</option>
           </select>
           <label class="sr-only" for="filter-priority">Filter tasks by priority</label>
           <select id="filter-priority" aria-label="Filter tasks by priority" style="font-size:0.82rem; padding:4px 8px;">
@@ -150,10 +155,6 @@ export function renderTasks(container) {
             <option value="all">All Types</option>
             ${Object.entries(TASK_TYPE_LABELS).map(([k, v]) => `<option value="${k}" ${filterType === k ? 'selected' : ''}>${v}</option>`).join('')}
           </select>
-          <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.82rem; color:var(--text-secondary); cursor:pointer; user-select:none; margin-left:auto;">
-            <input type="checkbox" id="toggle-hide-completed" ${hideCompleted ? 'checked' : ''} />
-            <span>Hide completed from list</span>
-          </label>
         </div>
       </div>
 
@@ -161,8 +162,7 @@ export function renderTasks(container) {
       <div class="task-list">
         ${tasks.length === 0 ? `
           <div class="card" style="text-align:center; padding:3rem;">
-            <p style="color:var(--text-muted);">No tasks found matching current filters.</p>
-            <button class="btn btn-primary" style="margin-top:1rem;" id="btn-create-task-empty">+ New Task</button>
+            <p style="color:var(--text-muted);">${totalTasks.length ? 'No tasks match these filters.' : 'No tasks yet. Add a task to plan your week.'}</p>
           </div>
         ` : tasks.map(task => {
           const sub = db.getSubjectById(task.subjectId);
@@ -243,7 +243,7 @@ export function renderTasks(container) {
 
                 ${task.description||task.notes||subtaskTotal||task.submissionChecklist?.length||task.externalLinks?.length?'</details>':''}
                 <div class="task-meta">
-                  ${task.deadline ? '<span class="'+(!isCompleted&&db.getTaskDeadlineStatus(task)==='overdue'?'late':'')+'">'+(!isCompleted&&db.getTaskDeadlineStatus(task)==='overdue'?'Overdue · ':'Due ')+task.deadline.slice(0,10)+'</span>' : ''}
+                  ${task.deadline ? '<a href="#calendar?date='+encodeURIComponent(task.deadline.slice(0,10))+'" class="'+(!isCompleted&&db.getTaskDeadlineStatus(task)==='overdue'?'late':'')+'">'+(!isCompleted&&db.getTaskDeadlineStatus(task)==='overdue'?'Overdue · ':'Due ')+escapeTask(task.deadline.slice(0,10))+'</a>' : ''}
                 </div>
               </div>
 
@@ -258,15 +258,18 @@ export function renderTasks(container) {
     `;
 
     // Filters
-    container.querySelector('#filter-subject')?.addEventListener('change', e => { filterSubject = e.target.value; render(); });
-    container.querySelector('#filter-status')?.addEventListener('change', e => { filterStatus = e.target.value; render(); });
-    container.querySelector('#filter-priority')?.addEventListener('change', e => { filterPriority = e.target.value; render(); });
-    container.querySelector('#filter-type')?.addEventListener('change', e => { filterType = e.target.value; render(); });
-    container.querySelector('#toggle-hide-completed')?.addEventListener('change', e => { hideCompleted = e.target.checked; render(); });
+    function applyFilter(event, change) {
+      change(event.target.value);
+      render();
+      container.querySelector('#' + event.target.id)?.focus({ preventScroll: true });
+    }
+    container.querySelector('#filter-subject')?.addEventListener('change', e => applyFilter(e, value => { filterSubject = value; }));
+    container.querySelector('#filter-status')?.addEventListener('change', e => applyFilter(e, value => { filterStatus = value; }));
+    container.querySelector('#filter-priority')?.addEventListener('change', e => applyFilter(e, value => { filterPriority = value; }));
+    container.querySelector('#filter-type')?.addEventListener('change', e => applyFilter(e, value => { filterType = value; }));
 
     // Create Task
     container.querySelector('#btn-create-task')?.addEventListener('click', () => showCreateTaskModal(render));
-    container.querySelector('#btn-create-task-empty')?.addEventListener('click', () => showCreateTaskModal(render));
 
     // Clear Completed
     container.querySelector('#btn-clear-completed')?.addEventListener('click', () => {
@@ -296,7 +299,7 @@ export function renderTasks(container) {
         const next = task.status === 'completed' ? 'not_started' : 'completed';
         db.updateTask(taskId, { status: next, completedAt: next === 'completed' ? new Date().toISOString() : null });
         if (next === 'completed') {
-          window.showToast?.('Task marked done!' + (hideCompleted || filterStatus === 'active' ? ' Removed from active view.' : ''));
+          window.showToast?.('Task marked done!' + (filterStatus === 'active' ? ' Removed from active view.' : ''));
         }
         render();
       });

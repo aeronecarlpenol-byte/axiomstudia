@@ -6,17 +6,17 @@ import { db } from '../db.js';
 import { deleteWithUndo, showCreateTaskModal, showEditTaskModal } from './tasksView.js';
 import { taskScheduledDate, validDateKey } from '../taskSchedule.js';
 
-export function renderCalendar(container) {
-  let currentDate = new Date();
+export function renderCalendar(container, view = {}) {
+  let currentDate = view.currentDate ?? new Date();
   currentDate.setDate(1);
-  let selectedDateKey = db.getTodayDate();
-  let taskSubject = 'all';
-  let taskPriority = 'all';
-  let taskStatus = 'all';
+  let selectedDateKey = view.selectedDateKey ?? db.getTodayDate();
+  let taskSubject = view.taskSubject ?? 'all';
+  let taskPriority = view.taskPriority ?? 'all';
+  let taskStatus = view.taskStatus ?? 'all';
   const params = new URLSearchParams(location.hash.split('?')[1] || '');
   const linkedExam = db.getExamById(params.get('exam'));
   const linkedDate = linkedExam?.date?.slice(0, 10) || params.get('date');
-  if (/^\d{4}-\d{2}-\d{2}$/.test(linkedDate || '') && !Number.isNaN(new Date(`${linkedDate}T00:00:00`).getTime())) {
+  if ((linkedExam || !view.selectedDateKey) && /^\d{4}-\d{2}-\d{2}$/.test(linkedDate || '') && !Number.isNaN(new Date(`${linkedDate}T00:00:00`).getTime())) {
     selectedDateKey = linkedDate;
     currentDate = new Date(`${linkedDate.slice(0, 7)}-01T00:00:00`);
   }
@@ -31,6 +31,7 @@ export function renderCalendar(container) {
   const keyForDay = day => `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 
   function render() {
+    Object.assign(view, { currentDate, selectedDateKey, taskSubject, taskPriority, taskStatus });
     const matchesTask = task =>
       (taskSubject === 'all' || task.subjectId === taskSubject) &&
       (taskPriority === 'all' || task.priority === taskPriority) &&
@@ -64,7 +65,13 @@ export function renderCalendar(container) {
     db.getAcademicEventDays().forEach(item => add(item.date, { type: 'Academic event', title: item.name }));
     db.getExamWeekDays().forEach(item => add(item.date, { type: 'Exam period', title: item.name }));
 
-    const selected = entries.get(selectedDateKey) || [];
+    const selected = [...(entries.get(selectedDateKey) || [])];
+    // A planned study day can differ from the actual deadline.
+    for (const task of tasks) {
+      if (task.deadline?.slice(0, 10) === selectedDateKey && taskScheduledDate(task) !== selectedDateKey) {
+        selected.push({ type: 'Due', title: task.title, task });
+      }
+    }
     const monthEntries = [...entries.entries()]
       .filter(([key]) => key.startsWith(`${year}-${String(month + 1).padStart(2, '0')}-`))
       .sort(([a], [b]) => a.localeCompare(b));
@@ -72,7 +79,7 @@ export function renderCalendar(container) {
     container.innerHTML = `
       <div class="calendar-header">
         <div>
-          <h2>Calendar & Tasks</h2>
+          <h2>Calendar</h2>
 
         </div>
         <div class="calendar-controls">
@@ -119,10 +126,11 @@ export function renderCalendar(container) {
             <h3>${formatDate(selectedDateKey)}</h3>
             <input type="date" id="calendar-selected-date" aria-label="Select planning date" value="${selectedDateKey}" />
           </div>
-          <div class="calendar-day-actions"><button type="button" class="btn btn-primary btn-sm" id="calendar-add-existing">Add Existing Task</button><button type="button" class="btn btn-secondary btn-sm" id="calendar-new-task">New Task</button></div>
+          <div class="calendar-day-actions"><button type="button" class="btn btn-primary btn-sm" id="calendar-add-existing">Schedule task</button><button type="button" class="btn btn-secondary btn-sm" id="calendar-new-task">Add task</button></div>
           ${selected.length ? selected.map(item => `<div class="calendar-detail">
             <span class="badge ${item.done ? 'badge-emerald' : ''}">${item.done ? '✓ ' : ''}${item.type}</span>
             ${item.task ? `<button type="button" class="calendar-detail-task ${item.task.status === 'completed' ? 'is-completed' : ''}" data-task-id="${escapeHtml(item.task.id)}" draggable="true"><span class="calendar-subject-dot" style="--task-color:${escapeHtml(db.getSubjectById(item.task.subjectId)?.color || '#38bdf8')}"></span>${item.task.status === 'completed' ? '✓ ' : ''}${escapeHtml(item.title)} <span class="calendar-priority-dot priority-${escapeHtml(item.task.priority || 'medium')}"></span></button>` : `<span class="${item.done ? 'calendar-agenda-done calendar-agenda-title' : ''}">${escapeHtml(item.title)}</span>`}
+            ${item.task?.subjectId ? `<a class="btn btn-ghost btn-sm" href="#subjects" data-study-subject="${encodeURIComponent(item.task.subjectId)}">Study</a>` : ''}
             ${item.examId ? `<button type="button" class="btn btn-secondary btn-sm" data-edit-exam="${escapeHtml(item.examId)}">Edit event</button>` : ''}
           </div>`).join('') : '<p>No items scheduled for this day.</p>'}
         </section>
@@ -192,6 +200,7 @@ export function renderCalendar(container) {
       event.preventDefault();
       selectedDateKey = day.dataset.dateKey;
       render();
+      container.querySelector('.calendar-day-cell.selected')?.focus({ preventScroll: true });
     }));
     container.querySelector('#calendar-prev').addEventListener('click', () => { currentDate.setMonth(currentDate.getMonth() - 1); render(); });
     container.querySelector('#calendar-next').addEventListener('click', () => { currentDate.setMonth(currentDate.getMonth() + 1); render(); });
@@ -359,7 +368,7 @@ export function renderCalendar(container) {
   const dayInterval = setInterval(refreshDay, 60000);
   document.addEventListener('visibilitychange', refreshDay);
   if(linkedExam&&(!linkedExam.date||params.has('edit'))){
-    history.replaceState(null,'','#calendar?date='+selectedDateKey);
+    history.replaceState(history.state,'','#calendar?date='+selectedDateKey);
     openExamForm(linkedExam);
   }
   if (params.get('view') === 'exams') container.querySelector('.calendar-selected-day').scrollIntoView({ block: 'start' });

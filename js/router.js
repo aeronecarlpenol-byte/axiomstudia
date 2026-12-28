@@ -1,5 +1,5 @@
 /**
- * FOCUS//ECE — Single Page Application Hash Router
+ * Axiom Studia — Single Page Application Hash Router
  */
 
 import { profileComplete } from './studentProfile.js';
@@ -10,6 +10,7 @@ export class Router {
     this.routes = routes;
     this.contentContainer = contentContainer;
     this.currentRoute = null;
+    this.views = new Map();
 
     window.addEventListener('hashchange', () => this.handleRoute());
   }
@@ -57,6 +58,17 @@ export class Router {
     }
     const routeHandler = this.routes[hash];
     const routeChanged = this.currentRoute !== hash;
+    if (this.currentKey) this.views.get(this.currentKey).scroll = this.contentContainer.scrollTop;
+    if (!history.state?.axiomEntry) {
+      history.replaceState({
+        ...history.state, axiomEntry: true,
+        from: this.currentRoute && this.currentRoute !== 'welcome' ? this.currentRoute : null,
+      }, '');
+    }
+    this.currentKey = location.hash;
+    if (!this.views.has(this.currentKey)) this.views.set(this.currentKey, {});
+    const view = this.views.get(this.currentKey);
+    document.querySelector('#mobile-more-dialog[open]')?.close();
     this.navigationAnimation?.cancel();
     this.currentRoute = hash;
     this.sectionObserver?.disconnect();
@@ -75,25 +87,33 @@ export class Router {
     document.querySelectorAll('.nav-item, .mobile-nav-item').forEach(el => {
       const target = el.getAttribute('href')?.replace('#', '');
       if (target === (hash === 'grade-planner' ? 'grades' : hash)) {
+        el.setAttribute('aria-current', 'page');
         el.classList.add('active');
       } else {
+        el.removeAttribute('aria-current');
         el.classList.remove('active');
       }
     });
 
+    const more = document.getElementById('mobile-nav-more-trigger');
+    const secondary = !document.querySelector('.mobile-nav a.active');
+    more.classList.toggle('active', secondary);
+    const currentLabel = document.querySelector('#desktop-navigation a.active')?.title;
+    more.setAttribute('aria-label', secondary && currentLabel ? 'More, ' + currentLabel : 'More');
+
     if (routeHandler) {
       this.contentContainer.setAttribute('data-route', hash);
       this.contentContainer.innerHTML = '';
-      const cleanup = routeHandler(this.contentContainer);
+      const cleanup = routeHandler(this.contentContainer, view);
       if (typeof cleanup === 'function') {
         this.currentCleanup = cleanup;
       }
       this.activateSections();
-      this.contentContainer.scrollTop = 0;
+      this.contentContainer.scrollTop = view.scroll || 0;
       if (routeChanged && !window.matchMedia('(prefers-reduced-motion: reduce)').matches && this.contentContainer.animate) {
         this.navigationAnimation = this.contentContainer.animate(
           [{ opacity: 0.25 }, { opacity: 1 }],
-          { duration: 240, easing: 'cubic-bezier(.2,.7,.2,1)' }
+          { duration: 130, easing: 'cubic-bezier(.2,.7,.2,1)' }
         );
       }
       requestAnimationFrame(() => {

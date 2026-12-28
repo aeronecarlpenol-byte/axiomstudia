@@ -86,9 +86,9 @@ const seed = {userProfile:{name:'Tester'},
     assert.match(await group('physics').innerText(),/No resources yet/);
     assert.match(await group('circuits').locator('.library-count').textContent(),/1 resource/);
     assert.deepEqual(await stored(),seed.resources);
-    await group('math').locator('summary').click();
+    await group('math').locator(':scope > summary').click();
     assert.equal(await group('math').getAttribute('open'),null);
-    await group('math').locator('summary').press('Enter');
+    await group('math').locator(':scope > summary').press('Enter');
     assert.notEqual(await group('math').getAttribute('open'),null);
     await page.locator('#resource-search').fill('differential');
     assert.equal(await page.locator('[data-subject-group]').count(),1);
@@ -100,6 +100,7 @@ const seed = {userProfile:{name:'Tester'},
     await page.locator('#resource-subject-filter').selectOption('circuits');
     assert.equal(await page.locator('[data-subject-group]').count(),1);
     await page.locator('#resource-subject-filter').selectOption('');
+    await group('math').locator('.resource-options summary').click();
     await group('math').locator('[data-action="move-resource"]').click();
     await page.locator('#move-resource-subject').selectOption('circuits');
     await page.locator('#move-resource-form').evaluate(form=>form.requestSubmit());

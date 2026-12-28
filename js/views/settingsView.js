@@ -1,5 +1,5 @@
 /**
- * FOCUS//ECE — Settings & System Configuration
+ * Axiom Studia — Settings & System Configuration
  * Academic profile and preferences.
  */
 
@@ -17,7 +17,7 @@ export function renderSettings(container) {
     container.innerHTML = `
       <div class="tasks-toolbar">
         <div>
-          <h2>System Settings &amp; Preferences</h2>
+          <h2>Settings</h2>
         </div>
       </div>
 
@@ -25,7 +25,7 @@ export function renderSettings(container) {
         <!-- Academic Profile -->
         <div class="card">
           <div class="card-header">
-            <div class="card-title">👤 Student Profile</div>
+            <div class="card-title">Student profile</div>
           </div>
 
           <form id="profile-form">
@@ -38,8 +38,8 @@ export function renderSettings(container) {
 
             <div class="form-row">
               <div class="form-group">
-                <label class="form-label">University / School</label>
-                <input type="text" name="school" value="${escapeSetting(profile.school)}" />
+                <label class="form-label" for="profile-school">University / School</label>
+                <input type="text" id="profile-school" name="school" value="${escapeSetting(profile.school)}" />
               </div>
             </div>
 
@@ -66,14 +66,6 @@ export function renderSettings(container) {
             <p class="profile-save-status" role="status" aria-live="polite"></p>
           </form>
         </div>
-        <section class="card" aria-labelledby="workspace-data-title">
-          <div class="card-header">
-            <h3 class="card-title" id="workspace-data-title">Workspace Data</h3>
-          </div>
-          <p>Clear the workspace and uploaded PDFs from this browser to start over. The anonymous online backup remains stored and will no longer be accessible from the new workspace.</p>
-          <button type="button" class="btn btn-secondary" id="workspace-clear-data">Clear Workspace Data</button>
-          <p id="workspace-clear-status" role="status"></p>
-        </section>
         <section class="card" aria-labelledby="feedback-title">
           <div class="card-header">
             <h3 class="card-title" id="feedback-title">Feedback</h3>
@@ -89,6 +81,14 @@ export function renderSettings(container) {
             <a class="btn btn-secondary" href="https://www.facebook.com/aerone.carl1/" target="_blank" rel="noopener noreferrer">Facebook</a>
             <a class="btn btn-secondary" href="https://www.instagram.com/aerone_carl/" target="_blank" rel="noopener noreferrer">Instagram</a>
           </div>
+        </section>
+        <section class="card" aria-labelledby="workspace-data-title">
+          <div class="card-header">
+            <h3 class="card-title" id="workspace-data-title">Workspace Data</h3>
+          </div>
+          <p>Clear the workspace and uploaded PDFs from this browser to start over. The anonymous online backup remains stored and will no longer be accessible from the new workspace.</p>
+          <button type="button" class="btn btn-secondary" id="workspace-clear-data">Clear Workspace Data</button>
+          <p id="workspace-clear-status" role="status"></p>
         </section>
       </div>
     `;

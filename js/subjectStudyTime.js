@@ -26,7 +26,7 @@ export function subjectStudyTimeMarkup(subjects, focusSessions, headingId) {
               return `
                 <div>
                   <div style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:var(--space-2);">
-                    <span>${name}</span><span>${formatStudyMinutes(minutes)} (${label}%)</span>
+                    <a href="#subjects" data-study-subject="${encodeURIComponent(subject.id)}">${name}</a><span>${formatStudyMinutes(minutes)} (${label}%)</span>
                   </div>
                   <div class="progress-bar" role="meter" aria-label="Share of study time for ${name}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${label}">
                     <div class="progress-fill" style="width:${percent}%; background:${color};"></div>
