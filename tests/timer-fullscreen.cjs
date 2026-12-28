@@ -26,6 +26,7 @@ const root = path.resolve(__dirname, '..');
         }));
       });
       await page.goto('http://axiom.test/#subjects');
+      await page.click('[data-choose-subject="math"]');
       const button = page.locator('#ws-btn-toggle-fullscreen');
       await page.click('#desk-time');
       await button.click();

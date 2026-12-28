@@ -1031,3 +1031,78 @@ body.immersed .workspace-sync-banner {
   #main-content #ws-pdf-topbar .ws-pdf-zoom-group { gap: 2px; }
 
 }
+
+/* Workspace entry */
+.subject-picker {
+  width: min(100%, 760px);
+  margin: clamp(16px, 7vh, 80px) auto 32px;
+  color: var(--ink);
+}
+.subject-picker [hidden], .subject-picker [role=status]:empty { display: none; }
+.subject-picker header, .picker-filters, .picker-list button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.subject-picker header { justify-content: space-between; flex-wrap: wrap; margin-bottom: 24px; }
+.subject-picker header p {
+  font-size: 12px;
+  letter-spacing: .1em;
+  font-weight: 600;
+  color: var(--lilac);
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+.subject-picker h1 { margin: 0; }
+.picker-filters { margin-bottom: 16px; }
+.picker-filters input { flex: 1; min-width: 0; }
+.picker-filters select { width: auto; }
+.subject-picker :is(input, select, button) { min-height: var(--touch-size); }
+.picker-list {
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: var(--curve);
+}
+.picker-list:empty { display: none; }
+.picker-list button {
+  padding: 16px 20px;
+  width: 100%;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  border: 0;
+  font: inherit;
+}
+.picker-list button + button { border-top: 1px solid var(--rule); }
+.picker-list button:is(:hover, :focus-visible) { background: var(--selected-surface); }
+.picker-mark {
+  --subject-color: var(--lilac);
+  flex: 0 0 44px;
+  display: grid;
+  place-items: center;
+  height: 44px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--subject-color) 17%, var(--surface));
+  color: color-mix(in srgb, var(--subject-color) 48%, white);
+  font: 600 15px var(--font-mono);
+}
+.picker-copy { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.picker-copy strong { font-size: 16px; font-weight: 600; display: block; margin-bottom: 4px; }
+.picker-copy small, .subject-picker [role=status] { color: var(--muted-ink); }
+.picker-copy small { font-size: 13px; }
+.picker-recent { display: inline-block; margin-left: 10px; }
+.picker-recent, .picker-list svg { color: var(--lilac); font-size: 12px; }
+.subject-picker [role=status] { padding-block: 16px; }
+@media (max-width: 600px) {
+  .subject-picker { margin-top: 8px; }
+  .subject-picker header { margin-bottom: 16px; }
+  .picker-list button { padding: 14px 10px; gap: 10px; }
+  .picker-filters { flex-wrap: wrap; gap: 8px; }
+  .picker-filters input { flex-basis: 180px; }
+  .subject-picker #picker-heading { font-size: 21px; }
+  .subject-picker #picker-add { padding-inline: 12px; }
+}
+@media (max-width: 420px) {
+  #picker-add span { display: none; }
+}

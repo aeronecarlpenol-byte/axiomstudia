@@ -1,3 +1,4 @@
+import { showSubjectPicker } from './subjectPicker.js';
 import { showRenameResourceModal } from './renameResource.js';
 import { mountResourceNavigation } from '../resourceViewer.js';
 /** Subject and viewer lifecycle. The desk and notebook own their UI listeners. */
@@ -60,7 +61,7 @@ const embeddableResourceUrl = value => {
 const webNavigation = new Map();
 
 export function renderSubjects(container) {
-  let selectedSubjectId = null;
+  let selectedSubjectId = history.state?.workspaceSubject ?? null;
   let viewGeneration = 0;
   let activeResourceId = null;
   let restoredResourceId = null;
@@ -184,6 +185,7 @@ export function renderSubjects(container) {
       id: null, code: 'GENERAL', name: 'General Workspace', color: '#38bdf8'
     };
 
+    history.replaceState({ ...history.state, workspaceSubject: currentSubject.id }, '');
     if (currentSubject) {
       db.recordStudyActivity({
         type: 'subject_visit',
@@ -1953,7 +1955,19 @@ export function renderSubjects(container) {
     }
   }
 
-  render();
+  const targeted = sessionStorage.getItem('axiom_target_subject_id');
+  const returning = selectedSubjectId ? db.getSubjectsForPeriod().some(s => s.id === selectedSubjectId)
+    : history.state?.workspaceSubject === null && !db.getSubjectsForPeriod().length;
+  if (returning || floatingTimer.active || (targeted && db.getSubjectById(targeted))) {
+    render();
+  } else {
+    showSubjectPicker(container, subject => {
+      if (subject) sessionStorage.setItem('axiom_target_subject_id', subject.id);
+      container.scrollTop = 0;
+      render();
+      container.querySelector('#ws-subject-dropdown')?.focus({ preventScroll: true });
+    }, addSubject);
+  }
 
   // Return router unmount cleanup
   return () => {

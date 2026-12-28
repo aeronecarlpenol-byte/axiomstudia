@@ -65,6 +65,7 @@ const seed = {
   try {
     page.setDefaultTimeout(6000);
     await page.goto('https://axiom.test/#subjects');
+    await page.click('[data-choose-subject="math"]');
     await page.locator('#ws-resource-picker').waitFor({ state: 'visible' });
     await page.locator('#ws-btn-start-pause').click();
     assert.equal(await page.evaluate(()=>window._axiomTimer.timer.state),'running');

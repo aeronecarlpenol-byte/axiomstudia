@@ -61,6 +61,7 @@ const seed = {
     page.setDefaultTimeout(5500);
     const snap=async id=>{if(process.env.AXIOM_SHOTS)await page.screenshot({path:path.join(process.env.AXIOM_SHOTS,id+'.png')})};
     await page.goto('https://axiom.test/#subjects');
+    await page.click('[data-choose-subject="math"]');
     await page.fill('#ws-notes-editor','Integration by parts');
     await page.click('#desk-time');
     await snap('timer');
@@ -162,6 +163,9 @@ const seed = {
     await page.click('[data-mobile-route][href="#tasks"]');
     await page.selectOption('#filter-priority', 'urgent');
     await page.click('#mobile-navigation a[href="#subjects"]');
+    await page.waitForSelector('.subject-picker');
+    assert.equal(await page.locator('#ws-subject-dropdown').count(), 0);
+    await page.click('[data-choose-subject="math"]');
     await page.click('[data-tool=Back]');
     assert.equal(await page.inputValue('#filter-priority'), 'urgent');
     await page.setViewportSize({ width: 1366, height: 768 });

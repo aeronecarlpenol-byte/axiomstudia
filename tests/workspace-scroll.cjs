@@ -65,6 +65,18 @@ seed.resources = Array.from({length:40}, (_,i)=>({id:'r'+i,subjectId:'math',type
     for (const [width,height] of [[1365,768],[1024,600],[820,1180],[390,844],[320,568]]) {
       await page.setViewportSize({width,height});
       await page.goto('http://axiom.test/#subjects');
+      await page.locator('.subject-picker, .ws-container').first().waitFor();
+      if (width === 1365) {
+        assert.equal(await page.locator('[data-choose-subject]').count(), 3);
+        await page.fill('.subject-picker input', 'circuits');
+        await page.keyboard.press('Enter');
+        assert.equal(await page.inputValue('#ws-subject-dropdown'), 'circuits');
+        await page.click('[data-tool=Back]');
+        await page.click('#desktop-navigation a[href="#subjects"]');
+      }
+      if (await page.locator('.subject-picker').isVisible() || width === 1365) {
+        await page.click('[data-choose-subject="math"]');
+      }
       if(!await page.locator('.desk-drawer').isVisible())await page.click('[data-tool=Resources]');
       const grid=page.locator('.desk-drawer');
       await grid.scrollIntoViewIfNeeded();

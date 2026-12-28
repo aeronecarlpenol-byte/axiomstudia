@@ -58,6 +58,7 @@ const seed = {
     await page.locator('#grade-subject-form button[type="submit"]').click();
     assert.equal(await page.locator('[data-row-sub="math"]').count(), 0);
     await page.evaluate(() => { location.hash = '#subjects'; });
+    await page.click('[data-choose-subject]');
     await page.locator('#ws-subject-dropdown').waitFor();
     assert.equal(await page.locator('#ws-subject-dropdown option[value="math"]').count(), 0);
     assert.match(await page.locator('#ws-subject-dropdown option:checked').innerText(), /Physics/i);
@@ -65,6 +66,7 @@ const seed = {
     await page.locator('#grades-period-form  .grade-trimester-options label').filter({ hasText: '2nd Trimester' }).click();
     assert.equal(await page.locator('[data-row-sub="math"]').count(), 1);
     await page.evaluate(() => { location.hash = '#subjects'; });
+    await page.click('[data-choose-subject="math"]');
     await page.locator('#ws-subject-dropdown').waitFor();
     assert.match(await page.locator('#ws-subject-dropdown option:checked').innerText(), /Advanced Mathematics/);
     assert.equal(await page.locator(`#ws-subject-dropdown option[value="${physics.id}"]`).count(), 0);

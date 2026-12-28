@@ -33,6 +33,7 @@ const seed = {
   }, seed);
   try {
     await page.goto('http://axiom.test/#subjects');
+    await page.click('[data-choose-subject="math"]');
     await page.click('[data-tool=Resources]');
     await page.locator('.ws-resource-card[data-resource-id="live-video"]').click();
     try { await page.locator('#ws-video-frame iframe').waitFor({ timeout: 22000 }); }

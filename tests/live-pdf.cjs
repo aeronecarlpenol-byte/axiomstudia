@@ -43,6 +43,7 @@ const seed = {
     await paper.setContent('<main style="font:20px Georgia;padding:64px"><small>MATH &nbsp; / &nbsp; Calculus</small><h1>Integration by parts</h1><hr><p>Integrate a product by moving the derivative from one factor to another.</p><h2>∫ u dv = uv − ∫ v du</h2><p>Example. Find the integral of x cos x.</p><p>Let u = x and dv = cos x dx.</p><p>Then du = dx and v = sin x.</p><p>∫ x cos x dx = x sin x + cos x + C</p></main>');
     const pdf=await paper.pdf();await paper.close();
     await page.goto('https://axiom.test/#subjects');
+    await page.click('[data-choose-subject="math"]');
     await page.click('.desk-empty button:last-child');
     await page.setInputFiles('#ws-resource-pdf-input',{name:'Calculus.pdf',mimeType:'application/pdf',buffer:pdf});
     await page.waitForFunction(()=>document.querySelector('#ws-pdf-canvas')?.width>310);

@@ -98,6 +98,7 @@ const seed = {
     assert.equal((await page.locator('.mobile-nav a[href="#subjects"]').innerText()).trim(), 'Workspace');
     assert.equal(await page.locator('.sidebar-nav a[href="#focus"], .mobile-nav a[href="#focus"], .mobile-more-links a[href="#focus"]').count(), 0);
     await page.locator('.sidebar-nav a[href="#subjects"]').click();
+    await page.click('#picker-general');
     await page.locator('#ws-subject-dropdown').waitFor();
     assert.equal(await page.locator('#ws-subject-dropdown option:checked').textContent(),'General Workspace');
     assert.equal(await page.locator('#ws-btn-start-pause').isVisible(), true);
@@ -123,6 +124,7 @@ const seed = {
         assert.equal(await page.locator('#academic-semester').inputValue(), '3rd Semester');
         assert.ok(await page.locator('#profile-form').evaluate(el => el.scrollWidth <= el.clientWidth), `Settings clipping at ${width}`);
         await page.locator('.mobile-nav a[href="#subjects"]').click();
+        await page.click('#picker-general');
         await page.locator('#ws-btn-start-pause').waitFor();
         assert.equal(await page.locator('#ws-btn-start-pause').isVisible(), true);
       }

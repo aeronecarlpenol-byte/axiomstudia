@@ -51,6 +51,7 @@ const seed = {
   }, seed);
   try {
     await page.goto('http://axiom.test/#subjects');
+    await page.click('[data-choose-subject="math"]');
     page.setDefaultTimeout(6000);
     if(!await page.locator('#ws-panel-resources').isVisible())await page.click('[data-tool=Resources]');
     await page.locator('.ws-resource-card[data-resource-id="gizmo"]').click();
