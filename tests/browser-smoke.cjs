@@ -173,8 +173,13 @@ const seed = {
     await page.reload();
     await page.waitForSelector('[data-navigation-toggle=show]');
     await page.click('[data-navigation-toggle=show]');
-    await page.click('#desktop-navigation a[href="#mind"]');
-    await page.click('.subject-map a:first-child');
+    assert.equal(await page.locator('a[href="#mind"]').count(), 0);
+    await page.evaluate(() => { location.hash = '#mind'; });
+    await page.waitForURL('**/#dashboard');
+    await page.click('.palette-launch');
+    assert.equal(await page.locator('.palette button').filter({ hasText: 'Mind Map' }).count(), 0);
+    await page.fill('.palette input', 'Mathematics');
+    await page.locator('.palette button').filter({ hasText: 'Subject · Mathematics' }).click();
     await page.waitForSelector('#ws-subject-dropdown');
     assert.deepEqual(errors, []);
     console.log('Browser smoke passed: PDF → YouTube → PDF, timer continuity, resume/reload, invalid/valid URL, upload, mobile width.');

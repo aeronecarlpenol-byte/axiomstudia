@@ -481,23 +481,6 @@
   opacity: 1;
 }
 
-/* ==========================================================================
-   MIND SECTION & STOICISM
-   ========================================================================== */
-.mind-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-6);
-  max-width: 1200px;
-  margin: 0 auto;
-}
-
-@media (max-width: 900px) {
-  .mind-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
 /* 4-Stage Breathing Visualizer */
 .breathing-card {
   display: flex;

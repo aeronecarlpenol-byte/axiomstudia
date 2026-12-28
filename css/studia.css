@@ -929,17 +929,7 @@ body.immersed .workspace-sync-banner {
   padding: 0 9px;
   font: 500 13px var(--font-sans);
 }
-.subject-map {
-  display: grid;
-  grid-template-columns: repeat(auto-fit,minmax(min(260px,100%),1fr));
-  gap: 16px;
-  margin-top: 20px;
-  align-items: start;
-}
-.subject-map a { display: block; padding: 12px; overflow-wrap: anywhere; }
-.subject-map a:first-child { color: var(--lilac); font-weight: 600; }
-.subject-map a + a { border-left: 2px solid var(--rule); margin-left: 16px; }
-.subject-map a:hover, .task-list a:hover { text-decoration: underline; }
+.task-list a:hover { text-decoration: underline; }
 #resource-library .resource-card { position: relative; gap: 8px; }
 #resource-library .resource-card:has([data-study-resource], .btn-open-link) { cursor: pointer; }
 .resource-options { position: relative; margin-left: auto; }

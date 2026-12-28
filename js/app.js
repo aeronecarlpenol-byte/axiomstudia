@@ -24,7 +24,6 @@ import { renderSettings } from './views/settingsView.js';
 import { renderFocus } from './views/focusView.js';
 import { renderTasks } from './views/tasksView.js';
 import { renderResources } from './views/resourcesView.js';
-import { renderMind } from './views/mindView.js';
 
 class FocusApp {
   constructor() {
@@ -84,8 +83,7 @@ class FocusApp {
       admin: renderAdmin,
       focus: renderFocus,
       tasks: renderTasks,
-      resources: renderResources,
-      mind: renderMind
+      resources: renderResources
     };
 
     this.router = new Router(routes, content);
