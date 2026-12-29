@@ -52,6 +52,14 @@ const seed = {
     assert.equal(await page.locator('#academic-semester').inputValue(), '1st Semester');
     assert.deepEqual(await page.locator('#academic-semester option:not([disabled])').allTextContents(), ['1st Semester', '2nd Semester', '3rd Semester']);
     assert.equal(await page.locator('#academic-school-year').inputValue(), '2025–2026');
+    await page.selectOption('#appearance', 'light');
+    assert.equal(await page.getAttribute('html', 'data-theme'), 'light');
+    await page.reload();
+    await page.waitForSelector('#appearance');
+    assert.equal(await page.getAttribute('html', 'data-theme'), 'light');
+    assert.equal(await page.inputValue('#appearance'), 'light');
+    await page.selectOption('#appearance', 'dark');
+    assert.equal(await page.getAttribute('html', 'data-theme'), 'dark');
     assert.equal(await page.locator('#purpose-form, #btn-theme-dark, #btn-theme-light').count(), 0);
     assert.doesNotMatch(await page.locator('#main-content').innerText(), /Appearance & Atmosphere|Personal Purpose Statement/);
     await page.locator('#academic-semester').selectOption('2nd Semester');

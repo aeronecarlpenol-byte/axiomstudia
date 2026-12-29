@@ -1,12 +1,9 @@
+import { icon } from '../icons.js';
 import { recommendations } from '../recommend.js';
 import { subjectStudyTimeMarkup } from '../subjectStudyTime.js';
 import { mountFocusHistory } from './focusHistory.js';
-/**
- * Axiom Studia — Intelligent Daily Command Center
- * JJK × Alice in Borderland aesthetic engineering workspace.
- *
- */
-
+import { calculateGWA } from '../grading.js';
+import { blueprint } from './blueprint.js';
 import { db } from '../db.js';
 import { taskScheduledDate } from '../taskSchedule.js';
 import { agendaIsDone, CALENDAR_TYPES } from '../calendarClassification.js';
@@ -20,6 +17,18 @@ export function renderDashboard(container) {
   let clockInterval = null;
   let stopHistory = null;
   let renderedContent = '';
+
+  function recentSessions(focusSessions, subjects) {
+    const activity = focusSessions.filter(session => Number.isFinite(Date.parse(session.startTime)))
+      .sort((a,b) => Date.parse(b.startTime) - Date.parse(a.startTime)).slice(0,3);
+
+    return activity.map(session => `
+        <div>
+          <span>${escapeText(subjects.find(s => s.id === session.subjectId)?.name || 'Focus session')}</span>
+          <time>${new Date(session.startTime).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</time>
+          <strong>${formatStudyMinutes(session.durationMinutes || 0)}</strong>
+        </div>`).join('') || '<p>Finish a focus session to see it here.</p>';
+  }
 
   function contentSnapshot() {
     return JSON.stringify([db.getUserProfile(), db.getSubjects(), db.getTasks(), db.getExams()]);
@@ -50,8 +59,6 @@ export function renderDashboard(container) {
 
     const todaySessions = focusSessions.filter(fs => fs.startTime && db.isSameLocalDate(fs.startTime, todayStr));
     const todayMins = todaySessions.reduce((acc, fs) => acc + (fs.durationMinutes || 0), 0);
-
-    const formatMins = formatStudyMinutes;
 
     // ── Today's Priorities Sorting & Filtering ──
     const priorityWeights = { urgent: 0, high: 1, medium: 2, low: 3 };
@@ -110,7 +117,6 @@ export function renderDashboard(container) {
         type: 'task',
         taskType: t.taskType || 'assignment',
         subjectCode: subject?.code || 'ACAD',
-        subjectColor: subject?.color || '#38bdf8',
         deadline,
         status,
         timestamp
@@ -140,7 +146,6 @@ export function renderDashboard(container) {
           taskType: eventType,
           eventType,
           subjectCode: subject?.code || (CALENDAR_TYPES[eventType] || 'Exam').toUpperCase(),
-          subjectColor: subject?.color || '#ec4899',
           deadline: ex.date,
           status,
           timestamp: d.getTime()
@@ -151,14 +156,24 @@ export function renderDashboard(container) {
     upcomingDeadlines.sort((a, b) => a.timestamp - b.timestamp);
     const urgentCount = upcomingDeadlines.filter(d => d.status === 'overdue' || d.status === 'due_today' || d.status === 'today').length;
 
+    const period = db.getAcademicPeriod();
+    const gwa = calculateGWA(subjects, db.getGradingSystem(), 'final');
     container.innerHTML = `
       <div class="dash-command-center">
 
-        <!-- Daily recommendation -->
-
-        <section class="jjk-banner" aria-label="Jujutsu Kaisen study space">
-          <div class="jjk-banner-copy">
-            <span class="jjk-eyebrow">${greeting}${displayName ? ", "+displayName : ""}</span>
+        <header class="study-header">
+          <div>
+            <div class="term-label">${escapeText([period.semester,period.schoolYear].filter(Boolean).join(' / ') || 'Academic overview')}</div>
+            <h1 class="jjk-eyebrow">${greeting}${displayName ? ", "+displayName : ""}</h1>
+          </div>
+          <a href="#focus" class="btn btn-secondary">
+            ${icon('timer')}
+            Focus timer
+          </a>
+        </header>
+        <section class="study-plan" aria-labelledby="suggest-title">
+          <div class="study-copy">
+            <div class="figure-label">01 &nbsp; / &nbsp; Up next</div>
             <h2 id="suggest-title">Workspace</h2>
             <p id="suggest-reason"></p>
             <div class="suggest-actions">
@@ -166,28 +181,32 @@ export function renderDashboard(container) {
               <button id="suggest-next" class="btn btn-ghost btn-sm">Next</button>
             </div>
           </div>
-          <img class="jjk-group-art" src="assets/jjk-group.jpg" alt="Jujutsu Kaisen characters and divine dogs in a white line drawing" width="736" height="414">
-          <span class="jjk-banner-number" aria-hidden="true">呪術廻戦 / 01</span>
+          ${blueprint}
         </section>
 
         <!-- ── 2. SUMMARY METRIC STRIP ─────────────────────────────────── -->
         <section class="dash-stats-bar" aria-label="Daily Study Summary">
+          <a href="#grades" class="dash-stat-box">
+            <div class="dash-stat-label">${gwa.partial ? 'Partial' : 'Final'} GWA</div>
+            <div class="dash-stat-val">${gwa.value?.toFixed(2) ?? '—'}</div>
+            <div class="dash-stat-sub">View grades</div>
+          </a>
           <div class="dash-stat-box" title="Completed tasks today">
-            <div class="dash-stat-label">COMPLETED TODAY</div>
-            <div class="dash-stat-val" style="color: var(--accent-emerald);">${completedToday}</div>
+            <div class="dash-stat-label">Done today</div>
+            <div class="dash-stat-val">${completedToday}</div>
             <div class="dash-stat-sub">tasks finished</div>
           </div>
 
           <div class="dash-stat-box" title="Pending tasks due today">
             <div class="dash-stat-label">DUE TODAY</div>
-            <div class="dash-stat-val" style="color: ${remainingToday > 0 ? 'var(--accent-amber)' : 'var(--text-secondary)'};">${remainingToday}</div>
+            <div class="dash-stat-val">${remainingToday}</div>
             <div class="dash-stat-sub">tasks remaining</div>
           </div>
 
 
           <div class="dash-stat-box" title="Study time today">
-            <div class="dash-stat-label">STUDY TIME TODAY</div>
-            <div class="dash-stat-val" data-today-study-time style="color: var(--accent-primary);">${formatMins(todayMins)}</div>
+            <div class="dash-stat-label">Focus today</div>
+            <div class="dash-stat-val" data-today-study-time>${formatStudyMinutes(todayMins)}</div>
             <div class="dash-stat-sub">tracked focus time</div>
           </div>
         </section>
@@ -239,8 +258,8 @@ export function renderDashboard(container) {
                         </div>
                         <div class="dash-task-meta-row">
                           ${task.subject ? `
-                            <span class="badge" style="background: ${task.subject.color || '#38bdf8'}20; color: ${task.subject.color || '#38bdf8'}; font-weight: 700; font-size: 0.65rem; padding: 1px 6px;">
-                              ${task.subject.code}
+                            <span class="badge subject-badge">
+                              ${escapeText(task.subject.code)}
                             </span>
                           ` : ''}
                           ${statusChip}
@@ -300,8 +319,8 @@ export function renderDashboard(container) {
                   return `
                     <div class="dash-deadline-item ${isUrgent ? 'deadline-urgent' : ''}">
                       <div class="dash-deadline-badge-col">
-                        <span class="badge" style="background: ${item.subjectColor}22; color: ${item.subjectColor}; font-weight: 800; font-size: 0.68rem;">
-                          ${item.subjectCode}
+                        <span class="badge subject-badge">
+                          ${escapeText(item.subjectCode)}
                         </span>
                       </div>
                       <div class="dash-deadline-content">
@@ -323,7 +342,7 @@ export function renderDashboard(container) {
       <div class="card focus-history">
         <div class="card-header">
           <div class="card-title">7-Day Focus Distribution</div>
-          <button type="button" class="btn btn-ghost btn-sm" data-focus-action="calendar" aria-label="Choose a focus history date" aria-expanded="false" aria-controls="focus-history-calendar">📅</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-focus-action="calendar" aria-label="Choose a focus history date" aria-expanded="false" aria-controls="focus-history-calendar">${icon('calendar')}</button>
         </div>
         <div class="focus-history-modes" role="group" aria-label="Focus distribution view">
           <button type="button" class="btn btn-secondary btn-sm" data-focus-action="weekly">7-Day View</button>
@@ -336,9 +355,10 @@ export function renderDashboard(container) {
 
       <div data-subject-study-time>${subjectStudyTimeMarkup(subjects, focusSessions.filter(session => !session.subjectId || subjects.some(subject => subject.id === session.subjectId)), 'dash-progress-title')}</div>
     </div>
-
-
-
+    <section class="recent-study">
+      <h2>Recent sessions</h2>
+      <div class="session-list">${recentSessions(focusSessions, subjects)}</div>
+    </section>
       </div>
     `;
 
@@ -456,6 +476,7 @@ export function renderDashboard(container) {
       const subjects = container.querySelector('[data-subject-study-time]');
       if (subjects) {
         const periodSubjects = db.getSubjectsForPeriod() || [];
+        container.querySelector('.session-list').innerHTML = recentSessions(sessions, periodSubjects);
         const ids = new Set(periodSubjects.map(subject => subject.id));
         subjects.innerHTML = subjectStudyTimeMarkup(periodSubjects, sessions.filter(session => !session.subjectId || ids.has(session.subjectId)), 'dash-progress-title');
       }

@@ -19,6 +19,12 @@ export function renderSettings(container) {
         <div>
           <h2>Settings</h2>
         </div>
+        <label class="appearance">Appearance
+          <select id="appearance">
+            <option value="dark">Dark</option>
+            <option value="light" ${document.documentElement.dataset.theme === 'light' ? 'selected' : ''}>Light</option>
+          </select>
+        </label>
       </div>
 
       <div style="display: flex; flex-direction: column; gap: var(--space-6); max-width: 800px;">
@@ -114,6 +120,10 @@ export function renderSettings(container) {
     });
 
     // Profile form
+    container.querySelector('#appearance').onchange = event => {
+      const theme = event.target.value;
+      db.updateUserProfile({ theme });
+    };
     const form = container.querySelector('#profile-form');
     form.addEventListener('input', e => {
       e.target.setCustomValidity?.('');

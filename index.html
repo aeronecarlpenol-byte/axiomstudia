@@ -13,54 +13,24 @@
   <link rel="stylesheet" href="css/layout.css">
   <link rel="stylesheet" href="css/components.css">
   <link rel="stylesheet" href="css/views.css">
-  <link rel="stylesheet" href="css/aib-atmosphere.css">
   <link rel="stylesheet" href="css/workspace.css">
   <link rel="stylesheet" href="css/refinement.css">
-  <link rel="stylesheet" href="css/borderland.css">
-  <link rel="stylesheet" href="css/portfolio-theme.css">
   <link rel="stylesheet" href="css/grade-planner.css">
   <link rel="stylesheet" href="css/focus-history.css">
   <link rel="stylesheet" href="css/welcome.css">
   <link rel="stylesheet" href="css/admin.css">
-  <link rel="stylesheet" href="css/jujutsu-theme.css">
   <link rel="stylesheet" href="css/studia.css">
+  <link rel="stylesheet" href="css/portfolio-theme.css">
 </head>
 <body>
-  <!-- Alice in Borderland cinematic atmosphere — 6 lightweight layers.
-       All fixed-position, pointer-events:none, aria-hidden.
-       See css/aib-atmosphere.css for full documentation. -->
-
-  <!-- 1. Ambient lighting glows -->
-  <div id="aib-lighting" aria-hidden="true"></div>
-
-  <!-- 2. Futuristic digital grid & technical HUD reticles -->
-  <div id="aib-grid-hud" aria-hidden="true"></div>
-
-  <!-- 3. Integrated card suit motifs ♠ ♥ ♦ ♣ -->
-  <div id="aib-suits" aria-hidden="true">
-    <span class="aib-s aib-s-spade">♠</span>
-    <span class="aib-s aib-s-heart">♥</span>
-    <span class="aib-s aib-s-diamond">♦</span>
-    <span class="aib-s aib-s-club">♣</span>
-  </div>
-
-  <!-- 4. Surveillance crimson scanner -->
-  <div id="aib-scanner" aria-hidden="true"></div>
-
-  <!-- 5. Fine scanlines and digital grain -->
-  <div id="aib-grain" aria-hidden="true"></div>
-
-  <!-- 6. Cinematic vignette (edges dark, UI center clear) -->
-  <div id="aib-vignette" aria-hidden="true"></div>
-
   <div class="app-container">
     <!-- Desktop Sidebar -->
     <aside class="sidebar" id="desktop-navigation">
       <div class="sidebar-header">
         <div class="brand-badge bracket-corners">
-          <span class="brand-logo-wrap" aria-hidden="true"><img class="brand-logo" src="assets/axiom-logo.png" alt=""></span>
+          <span class="brand-logo-wrap" aria-hidden="true"><svg width="32" height="32" viewBox="0 0 36 32" fill="none" stroke="var(--accent-primary)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 29 16 4h4l14 25h-6L18 11 8 29M11 24h10"/><circle cx="22" cy="24" r="1.5" fill="var(--accent-primary)"/></svg></span>
           <div class="brand-copy">
-            <div class="brand-title cursed-title">AXIOM STUDIA</div>
+            <div class="brand-title cursed-title">Axiom Studia</div>
           </div>
         </div>
         <button type="button" class="navigation-icon" aria-controls="desktop-navigation" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar" data-navigation-toggle="hide">
@@ -68,7 +38,6 @@
         </button>
       </div>
 
-      <div class="jjk-character-strip" aria-hidden="true"></div>
       <nav class="sidebar-nav" aria-label="Main">
         <a href="#dashboard" class="nav-item active">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
@@ -108,14 +77,17 @@
         </a>
       </nav>
 
+      <a class="student-link" href="#settings" aria-label="Student profile">
+        <span aria-hidden="true"></span><div><strong></strong><small></small></div>
+      </a>
     </aside>
 
     <!-- Main Content Shell -->
     <div class="main-wrapper">
       <div class="mobile-utility-bar" aria-label="Quick actions">
         <a class="mobile-brand" href="#dashboard" aria-label="Axiom Studia dashboard">
-          <span class="mobile-brand-logo" aria-hidden="true"><img src="assets/axiom-logo.png" alt=""></span>
-          <span class="app-brand-copy"><span class="app-brand-name">AXIOM STUDIA</span></span>
+          <span class="mobile-brand-logo" aria-hidden="true"><svg width="32" height="32" viewBox="0 0 36 32" fill="none" stroke="var(--accent-primary)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 29 16 4h4l14 25h-6L18 11 8 29M11 24h10"/><circle cx="22" cy="24" r="1.5" fill="var(--accent-primary)"/></svg></span>
+          <span class="app-brand-copy"><span class="app-brand-name">Axiom Studia</span></span>
         </a>
         <div class="mobile-utility-actions">
           <button type="button" class="mobile-utility-btn" id="mobile-search" aria-haspopup="dialog">Search</button>

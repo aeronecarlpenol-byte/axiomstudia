@@ -34,7 +34,6 @@ export class Router {
       if (this.currentRoute === 'welcome') return;
       this.currentCleanup?.();
       this.currentCleanup = null;
-      this.sectionObserver?.disconnect();
       document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
       this.currentRoute = 'welcome';
       this.contentContainer.setAttribute('data-route', 'welcome');
@@ -71,7 +70,6 @@ export class Router {
     document.querySelector('#mobile-more-dialog[open]')?.close();
     this.navigationAnimation?.cancel();
     this.currentRoute = hash;
-    this.sectionObserver?.disconnect();
 
     // Clean up previous route resources/listeners if provided
     if (this.currentCleanup && typeof this.currentCleanup === 'function') {
@@ -108,12 +106,11 @@ export class Router {
       if (typeof cleanup === 'function') {
         this.currentCleanup = cleanup;
       }
-      this.activateSections();
       this.contentContainer.scrollTop = view.scroll || 0;
       if (routeChanged && !window.matchMedia('(prefers-reduced-motion: reduce)').matches && this.contentContainer.animate) {
         this.navigationAnimation = this.contentContainer.animate(
           [{ opacity: 0.25 }, { opacity: 1 }],
-          { duration: 130, easing: 'cubic-bezier(.2,.7,.2,1)' }
+          { duration: 190, easing: 'cubic-bezier(.2,.7,.2,1)' }
         );
       }
       requestAnimationFrame(() => {
@@ -124,23 +121,5 @@ export class Router {
         }
       });
     }
-  }
-
-  activateSections() {
-    const sections = this.contentContainer.querySelectorAll(
-      '.dash-continue-card, .dash-panel-priorities, .dash-panel-deadlines, .dash-panel-quote, .ws-header, .resource-card, .task-card'
-    );
-    if (!('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      sections.forEach(section => section.classList.add('aib-in-view'));
-      return;
-    }
-    this.sectionObserver = new IntersectionObserver((entries, observer) => {
-      entries.forEach(entry => {
-        if (!entry.isIntersecting) return;
-        entry.target.classList.add('aib-in-view');
-        observer.unobserve(entry.target);
-      });
-    }, { root: this.contentContainer, threshold: 0.12 });
-    sections.forEach(section => this.sectionObserver.observe(section));
   }
 }

@@ -23,10 +23,10 @@ html, body {
 }
 
 /* Accessibility Focus States — Electric blue glow */
-:focus-visible {
+:focus-visible:not([tabindex="-1"]) {
   outline: 2px solid var(--accent-cyan);
   outline-offset: 2px;
-  box-shadow: 0 0 12px rgba(66, 200, 255, 0.5);
+  box-shadow: none;
 }
 
 /* Custom Scrollbars — Technical Dark with Blue Hover Glow */
@@ -47,7 +47,7 @@ html, body {
 
 ::-webkit-scrollbar-thumb:hover {
   background: var(--accent-primary);
-  box-shadow: 0 0 10px rgba(22, 119, 255, 0.7);
+  box-shadow: none;
 }
 
 /* Typography Defaults */
@@ -100,7 +100,7 @@ input, textarea, select {
 
 input:focus, textarea:focus, select:focus {
   border-color: var(--accent-cyan);
-  box-shadow: 0 0 12px rgba(22, 119, 255, 0.45), 0 0 0 1px var(--accent-primary);
+  box-shadow: none;
   outline: none;
 }
 
@@ -128,22 +128,6 @@ select option {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
-}
-
-/* Page fade-in transition */
-.content-area > * {
-  animation: jjkPageFadeIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-@keyframes jjkPageFadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
 }
 
 /* Reduced Motion */

@@ -137,6 +137,6 @@ export function renderAdmin(container) {
     if (disposed) return;
     unsubscribe = admin.auth.onAuthStateChange(() => { generation++; hideData(); setTimeout(load, 0); }).data.subscription;
     load();
-  }).catch(error => { if (!disposed) status.textContent = error.message; });
+  }).catch(() => { if (!disposed) status.textContent = 'Sign-in is unavailable. Check your connection and reload.'; });
   return () => { disposed = true; hideData(); unsubscribe?.unsubscribe(); clearInterval(interval); document.removeEventListener('visibilitychange', onVisible); };
 }

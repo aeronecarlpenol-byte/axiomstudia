@@ -1,3 +1,4 @@
+import { icon } from './icons.js';
 import { formatStudyMinutes } from './studyTime.js';
 
 export function subjectStudyTimeMarkup(subjects, focusSessions, headingId) {
@@ -13,7 +14,7 @@ export function subjectStudyTimeMarkup(subjects, focusSessions, headingId) {
     .sort((a, b) => b.minutes - a.minutes);
   return `<section class="card dash-panel-progress" aria-labelledby="${headingId}">
           <div class="card-header">
-            <h2 class="card-title" id="${headingId}">📊 Study Time by Subject</h2>
+            <h2 class="card-title" id="${headingId}">${icon('chart')} Study Time by Subject</h2>
           </div>
           ${!subjectTime.length ? '<p>Add a subject to see its study time.</p>' : ''}
           <div style="display: grid; gap: var(--space-3);">

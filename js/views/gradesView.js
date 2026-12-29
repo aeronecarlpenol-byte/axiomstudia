@@ -293,7 +293,7 @@ export function renderGrades(container) {
         </div></form>
         ${!subjects.length ? '<p>No subjects in this academic period. Add a subject or select another period.</p>' : ''}
 
-        <div style="background: var(--bg-card); border:1px solid var(--border-card); border-radius:3px; overflow:hidden; box-shadow:0 4px 20px rgba(0,0,0,0.5);">
+        <div style="background: var(--bg-card); border:1px solid var(--border-card); border-radius:var(--radius-md); overflow:hidden;">
 
 
           <div style="padding:12px 18px; display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap:10px 24px; font-size:0.83rem;">
@@ -322,7 +322,7 @@ export function renderGrades(container) {
         </div>
 
         <label class="grade-columns"><input type="checkbox"> Show faculty, units and section</label>
-        <div style="border:1px solid var(--border-card); border-radius:3px; overflow-x:auto; box-shadow:0 6px 25px rgba(0,0,0,0.6); background:var(--bg-card);">
+        <div style="border:1px solid var(--border-card); border-radius:var(--radius-md); overflow-x:auto; background:var(--bg-card);">
           <table class="grade-records" style="width:100%; border-collapse:collapse; min-width:940px; font-size:0.8rem; text-align:left;">
             <thead>
               <tr style="background: var(--bg-card); color:var(--text-primary); font-family:var(--font-mono); font-size:0.74rem; letter-spacing:0.05em; text-transform:uppercase;">

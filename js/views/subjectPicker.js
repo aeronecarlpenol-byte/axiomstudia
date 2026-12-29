@@ -1,9 +1,12 @@
+import { averageGrade } from '../grading.js';
 import { db } from '../db.js';
 
 export function showSubjectPicker(container, enter, addSubject) {
   const current = db.getSubjectsForPeriod();
   const all = db.getSubjects();
   const recent = db.getStudyActivity()?.subjectId;
+  const tasks = db.getTasks();
+  const grading = db.getGradingSystem();
   const resources = new Map();
   for (const resource of db.getResources()) {
     resources.set(resource.subjectId, (resources.get(resource.subjectId) || 0) + 1);
@@ -58,6 +61,18 @@ export function showSubjectPicker(container, enter, addSubject) {
       button.querySelector('strong').textContent = name;
       const count = resources.get(subject.id) || 0;
       const details = [code && code !== mark.textContent && code !== name && code, count + (count === 1 ? ' resource' : ' resources')];
+      const grade = averageGrade(subject.grades || {}, grading, true);
+      if (subject.units) details.push(subject.units + ' units');
+      if (grade != null) details.push('Final ' + grade.toFixed(2));
+      const related = tasks.filter(t => t.subjectId === subject.id);
+      if (related.length) {
+        const progress = document.createElement('progress');
+        progress.max = related.length;
+        progress.value = related.filter(t => t.status === 'completed').length;
+        progress.setAttribute('aria-label', 'Tasks completed');
+        button.querySelector('.picker-copy').append(progress);
+        details.push(progress.value + '/' + progress.max + ' tasks');
+      }
       if (period.value === 'all') {
         const { semester, schoolYear } = db.getSubjectPeriod(subject);
         details.push(semester, schoolYear);

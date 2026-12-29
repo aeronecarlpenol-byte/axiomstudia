@@ -25,16 +25,16 @@ const TASK_TYPE_LABELS = {
 function getStatusChipHtml(task) {
   if (task.status === 'completed') return '<span class="task-status-chip chip-completed">✓ COMPLETED</span>';
   if (!task.deadline) return taskScheduledDate(task)
-    ? '<span class="task-status-chip chip-upcoming">📅 SCHEDULED</span>'
-    : '<span class="task-status-chip chip-upcoming">📅 SCHEDULED</span>';
+    ? '<span class="task-status-chip chip-upcoming">SCHEDULED</span>'
+    : '<span class="task-status-chip chip-upcoming">NO DATE</span>';
   const s = db.getTaskDeadlineStatus(task);
   const map = {
-    overdue: ['chip-overdue', '🔴 OVERDUE'],
-    due_today: ['chip-due-today', '🟠 DUE TODAY'],
-    due_tomorrow: ['chip-due-tomorrow', '🟡 TOMORROW'],
-    upcoming: ['chip-upcoming', '⚪ UPCOMING'],
+    overdue: ['chip-overdue', 'OVERDUE'],
+    due_today: ['chip-due-today', 'DUE TODAY'],
+    due_tomorrow: ['chip-due-tomorrow', 'TOMORROW'],
+    upcoming: ['chip-upcoming', 'UPCOMING'],
     completed: ['chip-completed', '✓ DONE'],
-    no_deadline: ['chip-upcoming', '📅 SCHEDULED']
+    no_deadline: ['chip-upcoming', 'SCHEDULED']
   };
   const [cls, label] = map[s] || map.upcoming;
   return `<span class="task-status-chip ${cls}">${label}</span>`;
@@ -145,10 +145,10 @@ export function renderTasks(container, view = {}) {
           <label class="sr-only" for="filter-priority">Filter tasks by priority</label>
           <select id="filter-priority" aria-label="Filter tasks by priority" style="font-size:0.82rem; padding:4px 8px;">
             <option value="all">All Priorities</option>
-            <option value="urgent" ${filterPriority === 'urgent' ? 'selected' : ''}>🔴 Urgent</option>
-            <option value="high" ${filterPriority === 'high' ? 'selected' : ''}>🟠 High</option>
-            <option value="medium" ${filterPriority === 'medium' ? 'selected' : ''}>🟡 Medium</option>
-            <option value="low" ${filterPriority === 'low' ? 'selected' : ''}>⚪ Low</option>
+            <option value="urgent" ${filterPriority === 'urgent' ? 'selected' : ''}>Urgent</option>
+            <option value="high" ${filterPriority === 'high' ? 'selected' : ''}>High</option>
+            <option value="medium" ${filterPriority === 'medium' ? 'selected' : ''}>Medium</option>
+            <option value="low" ${filterPriority === 'low' ? 'selected' : ''}>Low</option>
           </select>
           <label class="sr-only" for="filter-type">Filter tasks by type</label>
           <select id="filter-type" aria-label="Filter tasks by type" style="font-size:0.82rem; padding:4px 8px;">
@@ -185,7 +185,7 @@ export function renderTasks(container, view = {}) {
                   ${getStatusChipHtml(task)}
                   <span class="badge ${task.priority === 'urgent' ? 'badge-rose' : task.priority === 'high' ? 'badge-amber' : 'badge-cyan'}">${(task.priority||'medium').toUpperCase()}</span>
                   <span class="task-type-badge">${typeLabel}</span>
-                  ${sub ? `<span class="badge" style="background:${sub.color}22; color:${sub.color};">${sub.code}</span>` : ''}
+                  ${sub ? `<span class="badge subject-badge">${escapeTask(sub.code)}</span>` : ''}
                 </div>
 
                 <div class="task-title" style="margin-top:5px;">${escapeTask(task.title)}</div>

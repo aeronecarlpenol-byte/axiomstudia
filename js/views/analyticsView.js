@@ -1,3 +1,4 @@
+import { icon } from '../icons.js';
 import { subjectStudyTimeMarkup } from '../subjectStudyTime.js';
 /**
  * Axiom Studia — Academic Analytics & Study Reports
@@ -97,7 +98,7 @@ function mountAnalytics(container, redraw) {
       <div class="card focus-history">
         <div class="card-header">
           <div class="card-title">Weekly study time</div>
-          <button type="button" class="btn btn-ghost btn-sm" data-focus-action="calendar" aria-label="Choose a focus history date" aria-expanded="false" aria-controls="focus-history-calendar">📅</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-focus-action="calendar" aria-label="Choose a focus history date" aria-expanded="false" aria-controls="focus-history-calendar">${icon('calendar')}</button>
         </div>
         <div class="focus-history-modes" role="group" aria-label="Focus distribution view">
           <button type="button" class="btn btn-secondary btn-sm" data-focus-action="weekly">7-Day View</button>
@@ -114,7 +115,7 @@ function mountAnalytics(container, redraw) {
     <section class="card study-logs" aria-labelledby="study-logs-toggle">
       <h3 class="study-logs-heading">
         <button type="button" id="study-logs-toggle" aria-expanded="${!collapsed}" aria-controls="study-logs-content">
-          <span class="card-title">⏱ Study Session Logs</span>
+          <span class="card-title">${icon('timer')} Study Session Logs</span>
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
             <path d="m4 6 4 4 4-4"/>
           </svg>

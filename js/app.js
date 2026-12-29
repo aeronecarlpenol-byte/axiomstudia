@@ -28,7 +28,8 @@ import { renderResources } from './views/resourcesView.js';
 class FocusApp {
   constructor() {
     this.starting = true;
-    this.initTheme();
+    this.refreshProfile();
+    db.subscribe(() => this.refreshProfile());
     this.setupRouter();
     this.setupGlobalEvents();
     this.setupLostEngine();
@@ -51,6 +52,7 @@ class FocusApp {
       }else if(sync.status!=='saved')banner.hidden=true;
       if (sync.hydration !== hydration) {
         hydration = sync.hydration;
+        this.refreshProfile();
         if (!this.starting && !document.querySelector('input:focus, textarea:focus, [contenteditable]:focus, select:focus, dialog[open]') && this.router.currentRoute !== 'admin') this.router.handleRoute();
       }
     });
@@ -64,10 +66,18 @@ class FocusApp {
     });
   }
 
-  initTheme() {
+  refreshProfile() {
     const profile = db.getUserProfile();
     const theme = profile?.theme || 'dark';
-    document.documentElement.setAttribute('data-theme', theme);
+    if (this.theme !== theme) {
+      this.theme = theme;
+      document.documentElement.dataset.theme = theme;
+    }
+    const link = document.querySelector('.student-link');
+    const name = String(profile?.name || '').trim() || 'Student';
+    link.querySelector('span').textContent = name.slice(0, 1).toUpperCase();
+    link.querySelector('strong').textContent = name;
+    link.querySelector('small').textContent = profile?.section || 'Student profile';
   }
 
   setupRouter() {
