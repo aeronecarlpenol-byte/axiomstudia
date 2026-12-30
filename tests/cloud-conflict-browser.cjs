@@ -18,6 +18,9 @@ const root = path.resolve(__dirname, '..');
         const remote = { revision: 2, payload: { ...db.data, userProfile: { ...db.data.userProfile, name: 'Cloud name' } } };
         db.data.userProfile.name = 'Local name';
         cloudSync.meta = { uid: 'visitor', revision: 1, pending: true };
+        cloudSync.applying = true;
+        db.save();
+        cloudSync.applying = false;
         cloudSync.conflict = { base: null, remote };
         cloudSync.clientFactory = async () => ({ visitor: {
           auth: { getSession: async () => ({ data: { session: { user: { id: 'visitor', is_anonymous: true } } } }) },
@@ -33,7 +36,13 @@ const root = path.resolve(__dirname, '..');
     });
     await page.goto('https://axiom.test/');
     await page.getByRole('button', { name: 'Review changes' }).click();
-    await page.getByRole('button', { name: 'Use cloud edits' }).click();
+    const apply = page.getByRole('button', { name: 'Apply choices' });
+    assert.equal(await apply.isDisabled(), true);
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download both versions' }).click();
+    assert.match((await download).suggestedFilename(), /axiom-sync/);
+    await page.getByRole('radio', { name: /Cloud name/ }).check();
+    await apply.click();
     await page.getByRole('status').getByText('Saved to cloud').waitFor();
     const saved = await page.evaluate(() => ({
       name: JSON.parse(localStorage.getItem('axiom_studia_database_v16')).userProfile.name,

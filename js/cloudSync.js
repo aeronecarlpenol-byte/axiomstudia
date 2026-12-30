@@ -1,4 +1,5 @@
 import { mergeWorkspaces } from './workspaceMerge.js';
+import { showReview } from './syncReview.js';
 import { db } from './db.js';
 import { cloudConfigured, getCloudClients } from './cloudClient.js';
 
@@ -24,8 +25,17 @@ export class CloudSync {
     this.status = cloudConfigured() ? 'saving' : 'setup';
     this.message = '';
     this.meta = this.db.cloudState || this.readMeta();
+    // Pin the matching snapshot before another tab advances the shared cache.
+    if (this.meta.uid) {
+      const payload = this.loadBase();
+      if (payload) this.base = { uid: this.meta.uid, revision: this.meta.revision, payload };
+      else if (this.db.cloudState?.pending === false) this.rememberBase(this.db.data, this.meta.revision);
+    }
     this.db.beforeSave = () => {
-      if (!this.applying) this.meta.pending = true;
+      if (!this.applying) {
+        this.meta.pending = true;
+        this.meta.editedAt = new Date().toISOString();
+      }
       this.db.cloudState = { ...this.meta };
     };
     this.db.subscribe(() => {
@@ -43,27 +53,60 @@ export class CloudSync {
   }
   rememberBase(payload, revision) {
     this.base = { uid: this.meta.uid, revision, payload: JSON.parse(workspaceJSON(payload)) };
+    try {
+      const previous = this.storage.getItem(BASE_KEY);
+      const old = JSON.parse(previous);
+      if (old && old.uid === this.meta.uid && old.revision !== revision)
+        this.storage.setItem(BASE_KEY + '-previous', previous);
+    } catch { /* Prioritize the current checkpoint when storage is limited. */ }
     try { this.storage.setItem(BASE_KEY, JSON.stringify(this.base)); } catch { /* In-memory merging remains available. */ }
   }
   loadBase() {
-    let base = this.base;
-    if (!base) {
-      try { base = JSON.parse(this.storage.getItem(BASE_KEY)); } catch { return null; }
+    for (const key of [null, BASE_KEY, BASE_KEY + '-previous']) {
+      try {
+        const base = key ? JSON.parse(this.storage.getItem(key)) : this.base;
+        if (base?.payload && base.uid === this.meta.uid && base.revision === this.meta.revision) return base.payload;
+      } catch { /* Try the next checkpoint. */ }
     }
-    return base?.uid === this.meta.uid && base.revision === this.meta.revision ? base.payload : null;
+    return null;
   }
-  async resolveConflict(prefer) {
-    const conflict = this.conflict;
-    if (!conflict) return;
-    // Save both originals before applying a choice. Failed backup writes stop resolution.
-    this.storage.setItem('axiom-cloud-recovery-' + Date.now(), JSON.stringify({
-      uid: this.meta.uid, local: this.db.data, remote: conflict.remote, savedAt: new Date().toISOString()
-    }));
-    const value = conflict.base ? mergeWorkspaces(conflict.base, this.db.data, conflict.remote.payload, prefer).value
-      : prefer === 'remote' ? conflict.remote.payload : this.db.data;
-    this.meta.revision = conflict.remote.revision;
-    this.rememberBase(conflict.remote.payload, conflict.remote.revision);
-    this.applyMerged(value);
+  recoveryCopy() {
+    return { uid: this.meta.uid, local: this.db.data, remote: this.conflict.remote,
+      base: this.conflict.base, revision: this.meta.revision, savedAt: new Date().toISOString() };
+  }
+  async resolveConflict(prefer, reviewed = this.conflict, snapshot = JSON.stringify(this.db.data)) {
+    if (!reviewed || !this.conflict || this.running || snapshot !== JSON.stringify(this.db.data)
+      || reviewed.remote.revision !== this.conflict.remote.revision
+      || workspaceJSON(reviewed.remote.payload) !== workspaceJSON(this.conflict.remote.payload)
+      || workspaceJSON(reviewed.base) !== workspaceJSON(this.conflict.base))
+      throw new Error('The workspace changed. Close and reopen Review changes.');
+    const { base, remote } = reviewed;
+    const stored = JSON.parse(this.storage.getItem(LOCAL_KEY));
+    if (stored) {
+      if (stored.__axiomCloud?.uid && stored.__axiomCloud.uid !== this.meta.uid)
+        throw new Error('The browser workspace owner changed. Download both versions before continuing.');
+      delete stored.__axiomCloud;
+      if (workspaceJSON(stored) !== workspaceJSON(this.db.data))
+        throw new Error('Another tab has different edits. Download both versions and check that tab first.');
+    }
+    const { value } = mergeWorkspaces(base, this.db.data, remote.payload, prefer);
+    const key = 'axiom-cloud-recovery-' + Date.now() + '-' + crypto.randomUUID();
+    try {
+      this.storage.setItem(key, JSON.stringify(this.recoveryCopy()));
+    } catch {
+      throw new Error('Backup failed. Download both versions and free browser storage before applying changes.');
+    }
+    const prior = { data: this.db.data, meta: this.meta, state: this.db.cloudState };
+    this.meta = { ...this.meta, revision: remote.revision };
+    try {
+      this.applyMerged(value);
+    } catch (error) {
+      this.db.data = prior.data;
+      this.db.cloudState = prior.state;
+      this.meta = prior.meta;
+      throw error;
+    }
+    this.rememberBase(remote.payload, remote.revision);
     this.conflict = null;
     await this.retry();
   }
@@ -77,7 +120,8 @@ export class CloudSync {
       this.hydration++;
     } finally { this.applying = false; }
     if (this.db.lastSaveError) throw new Error('Could not keep the merged work in browser storage. Free storage and retry.');
-    this.writeMeta();
+    // The atomic workspace already contains the authoritative revision.
+    try { this.writeMeta(); } catch { /* Retry refreshes the secondary metadata. */ }
     this.setStatus('saving');
   }
   writeMeta() { this.storage.setItem(META_KEY, JSON.stringify(this.meta)); }
@@ -171,6 +215,7 @@ export class CloudSync {
     if (remote && this.meta.upload && remote.revision === this.meta.upload.revision + 1
       && await fingerprint(workspaceJSON(remote.payload)) === this.meta.upload.hash) {
       this.meta.revision = remote.revision;
+      this.rememberBase(remote.payload, remote.revision);
       delete this.meta.upload;
       this.writeMeta();
     }
@@ -207,7 +252,7 @@ export class CloudSync {
               return;
             }
           }
-          this.conflict = { base, remote };
+          this.conflict = { base, remote, checkedAt: new Date().toISOString() };
           this.setStatus('conflict', 'Changes were saved in two places. Review the versions to finish syncing.');
           return;
         }
@@ -254,27 +299,7 @@ export function mountCloudStatus(parent) {
 }
 
 function reviewCloudConflict() {
-  if (!cloudSync.conflict || document.getElementById('cloud-conflict-dialog')) return;
-  const dialog = document.createElement('dialog');
-  dialog.id = 'cloud-conflict-dialog';
-  dialog.className = 'modal';
-  dialog.setAttribute('aria-labelledby', 'cloud-conflict-title');
-  dialog.innerHTML = '<div class="modal-header"><h3 id="cloud-conflict-title">Review sync changes</h3></div><div class="modal-body"><p>Choose which version to use for conflicting edits. A recovery copy of both versions will be saved in this browser.</p><p data-conflict-detail></p><p role="alert"></p></div><div class="modal-footer"><button class="btn btn-secondary" data-choice="local">Use this browser’s edits</button><button class="btn btn-secondary" data-choice="remote">Use cloud edits</button><button class="btn btn-ghost" data-cancel>Cancel</button></div>';
-  dialog.querySelector('[data-conflict-detail]').textContent = cloudSync.conflict.base
-    ? 'Independent edits will be combined. Your choice applies to overlapping changes.'
-    : 'The original shared version is unavailable. Your choice will become the active workspace.';
-  dialog.querySelector('[data-cancel]').onclick = () => dialog.close();
-  dialog.addEventListener('close', () => dialog.remove());
-  for (const button of dialog.querySelectorAll('[data-choice]')) button.onclick = async () => {
-    dialog.querySelectorAll('button').forEach(item => { item.disabled = true; });
-    try { await cloudSync.resolveConflict(button.dataset.choice); dialog.close(); }
-    catch (error) {
-      dialog.querySelector('[role="alert"]').textContent = error.message;
-      dialog.querySelectorAll('button').forEach(item => { item.disabled = false; });
-    }
-  };
-  document.body.append(dialog);
-  dialog.showModal();
+  if (cloudSync.conflict && !document.getElementById('cloud-conflict-dialog')) showReview(cloudSync);
 }
 
 if (typeof window !== 'undefined') {

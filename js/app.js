@@ -51,6 +51,10 @@ class FocusApp {
       if (sync.hydration !== hydration) {
         hydration = sync.hydration;
         this.refreshProfile();
+        const review = document.querySelector('#cloud-conflict-dialog[open]');
+        if (review && this.router.currentRoute !== 'admin') {
+          review.addEventListener('close', () => this.router.handleRoute(), { once: true });
+        }
         if (!this.starting && !document.querySelector('input:focus, textarea:focus, [contenteditable]:focus, select:focus, dialog[open]') && this.router.currentRoute !== 'admin') this.router.handleRoute();
       }
     });

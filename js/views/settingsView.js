@@ -4,6 +4,7 @@
  */
 
 import { db } from '../db.js';
+import { listBackups } from '../syncReview.js';
 import { clearStoredPdfs } from '../pdfStorage.js';
 import { studentFields, validateStudentDetails, saveStudentDetails } from '../studentProfile.js';
 
@@ -86,13 +87,15 @@ export function renderSettings(container) {
           <div class="card-header">
             <h3 class="card-title" id="workspace-data-title">Workspace Data</h3>
           </div>
-          <p>Clear the workspace and uploaded PDFs from this browser to start over. The anonymous online backup remains stored and will no longer be accessible from the new workspace.</p>
+          <div id="sync-backups"></div>
+          <p>Clearing this browser removes the workspace, local sync backups and uploaded PDFs. The anonymous online backup remains stored and will no longer be accessible from the new workspace.</p>
           <button type="button" class="btn btn-secondary" id="workspace-clear-data">Clear Workspace Data</button>
           <p id="workspace-clear-status" role="status"></p>
         </section>
       </div>
     `;
 
+    listBackups(container.querySelector('#sync-backups'), db.cloudState?.uid);
     const clearButton = container.querySelector('#workspace-clear-data');
     const clearStatus = container.querySelector('#workspace-clear-status');
     clearButton.addEventListener('click', async () => {

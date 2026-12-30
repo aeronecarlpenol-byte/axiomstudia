@@ -212,3 +212,28 @@ if (merging.running) await merging.running;
 assert.equal(merging.status, 'saved');
 assert.equal(mergeDB.data.tasks[0].title, 'Cloud overlap');
 console.log('Cross-tab merge, deletion preservation, overlap review and legacy conflict recovery passed.');
+
+const { mergeWorkspaces } = await import('../js/workspaceMerge.js');
+const left = { tasks: [{ id: 'a', title: 'Mine' }, { id: 'b' }] };
+const right = { tasks: [{ id: 'a', title: 'Theirs' }, { id: 'c' }] };
+const review = mergeWorkspaces(null, left, right);
+assert.deepEqual(review.changes.map(item => item.path), [['tasks','a','title'], ['tasks','b'], ['tasks','c']]);
+assert.throws(() => mergeWorkspaces(null, left, right, ['remote']), /Choose/);
+assert.deepEqual(clone(mergeWorkspaces(null, left, right, ['remote','local','remote']).value),
+  { tasks: [{ id: 'a', title: 'Theirs' }, { id: 'b' }, { id: 'c' }] });
+
+const cache = store();
+const cacheOwner = { uid: 'test-owner', revision: 4, pending: false };
+const clean = new CloudSync(workspace(cache, { ...left, __axiomCloud: cacheOwner }), cache);
+clean.rememberBase(right, 5);
+const pending = workspace(cache, { ...left, __axiomCloud: { ...cacheOwner, pending: true } });
+const resumed = new CloudSync(pending, cache);
+assert.deepEqual(clone(resumed.loadBase()), left);
+resumed.conflict = { base: null, remote: { payload: right, revision: 6 } };
+await assert.rejects(resumed.resolveConflict(['local'], resumed.conflict, '{}'), /workspace changed/);
+cache.setItem = () => { throw new Error('Quota exceeded'); };
+await assert.rejects(resumed.resolveConflict(['remote','local','remote']), /Backup failed/);
+assert.deepEqual(pending.data, left);
+assert.equal(resumed.meta.revision, 4);
+assert.ok(resumed.conflict);
+console.log('Baseline recovery, mixed choices, stale review and backup failure safeguards passed.');
