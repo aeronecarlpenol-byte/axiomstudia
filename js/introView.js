@@ -23,7 +23,7 @@ export function introView(host) {
 <label>Email address<input required id="email" type="email" placeholder="you@example.com" autocomplete="username"></label>
 <div class="field" id="pass"><label>Password<input required type="password" id="pw" placeholder="Enter your password" autocomplete="current-password"></label><button type="button" id="forgot">Forgot password?</button><button type="button" id="eye" aria-label="Show or hide password"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 12Q12-3 22 12 12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
 <button type="submit" class="primary" id="go">Sign in</button><div id="message" role="status"></div><p class="signup"><span id="question">New to Axiom Studia?</span> <button type="button" id="toggle">Create account</button></p>
-<button type="button" class="guest">Continue as guest <span>→</span></button><div id="start" hidden><button type="button" id="copy" class="primary">Copy guest workspace into this account</button><button type="button" id="empty" class="guest">Start with an empty account</button><button type="button" id="cancel-copy">Sign out and go back</button></div></section></form></main>
+<button type="button" class="guest">Continue as guest <span>→</span></button><div id="start" hidden><button type="button" id="copy" class="primary">Copy guest workspace into this account</button><button type="button" id="empty" class="guest">Start with an empty account</button><button type="button" id="cancel-copy">Sign out and go back</button></div></section><slot name="legal"></slot></form></main>
 `;
   const stars = root.getElementById('stars'),
     peaks = root.getElementById('peaks');

@@ -1,0 +1,12 @@
+@font-face{font-family:Bricolage;src:url("../assets/fonts/bricolage-grotesque.woff2") format("woff2");font-display:swap}
+body{background:#0b0e14;color:#c6d1de;font:17px/1.65 system-ui,sans-serif;margin:auto;max-width:740px;padding:0 6vw 48px;overflow-wrap:anywhere}
+header,footer,header a{display:flex;align-items:center;gap:12px}
+header,footer{justify-content:space-between;padding:22px 0;font-size:15px}
+header{border-bottom:1px solid #273344;margin-bottom:48px}
+header a:first-child,h1,h2{color:#f7f9ff;font:700 22px/1.15 Bricolage,system-ui;text-decoration:none}
+h1{font-size:clamp(36px,7vw,60px);letter-spacing:-.045em;margin:12px 0}
+h2{margin:36px 0 10px;font-size:25px}
+p{margin:0}
+.lead{font-size:20px}
+small,a{color:#8cd8ff}
+footer{margin-top:44px;border-top:1px solid #273344}
