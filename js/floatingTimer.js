@@ -44,7 +44,6 @@ class FloatingTimer {
         return true;
       };
       pip.document.title = 'Axiom Studia Timer';
-      pip.document.documentElement.dataset.theme = document.documentElement.dataset.theme;
       const stylesheet = pip.document.createElement('link');
       stylesheet.rel = 'stylesheet';
       stylesheet.href = new URL('../css/floating-timer.css', import.meta.url).href;

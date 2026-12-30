@@ -2,7 +2,7 @@
 
 Axiom Studia is my personal study workspace. I built it for my own use to bring the everyday parts of studying into one place: academic subjects and grades, tasks, study sessions, learning resources, and personal notes.
 
-The goal is simple: make it easier to plan what to study, stay focused, and keep school materials organized by subject. The interface uses a dark theme with purple accents, and the workspace adapts to desktop and mobile screens.
+The goal is simple: make it easier to plan what to study, stay focused, and keep school materials organized by subject. The interface uses a black background with monochrome surfaces and ice-blue accents, and the workspace adapts to desktop and mobile screens.
 
 ## What it can do
 
@@ -10,7 +10,7 @@ The goal is simple: make it easier to plan what to study, stay focused, and keep
 - Track grades and calculate a unit-weighted GWA using the configured grading system.
 - Review academic analytics by term and academic year.
 - Add, edit, complete, and schedule study tasks.
-- Use a study timer and review recorded study sessions.
+- Use the workspace study timer and review recorded study sessions.
 - Keep editable notes for each subject and import outlines with headings and nested lists.
 - Store links and other learning resources with the related subject.
 - Keep local recovery data and optionally synchronize a workspace with Supabase.

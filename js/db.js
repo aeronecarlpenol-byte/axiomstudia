@@ -47,7 +47,6 @@ const INITIAL_DATABASE = {
     term: '',
     schoolYear: '',
     semester: '',
-    theme: 'dark',
     purposeStatement: ''
   },
   subjects: [],

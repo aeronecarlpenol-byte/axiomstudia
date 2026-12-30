@@ -52,46 +52,27 @@
   --transition-normal: 220ms ease;
   --transition-slow: 300ms ease;
 
-  --color-scheme: dark;
-  --bg-app: #090C10;
-  --bg-card: #0D1117;
-  --bg-card-hover: #111820;
-  --text-primary: #F3F6FA;
-  --text-secondary: #A4B2C2;
-  --text-muted: #91A2B5;
-  --line-ink: #748599;
-  --text-inverse: #090C10;
+  color-scheme: dark;
+  --bg-app: #000000;
+  --bg-card: #0A0A0A;
+  --bg-card-hover: #171717;
+  --text-primary: #FFFFFF;
+  --text-secondary: #B3B3B3;
+  --text-muted: #858585;
+  --line-ink: #343434;
+  --text-inverse: #000000;
   --accent-primary: #92DCFF;
   --accent-blue: #79B8FF;
-  --border-card: #24313D;
+  --accent-deep: #1F6FEB;
+  --border-card: #242424;
   --accent-rose: #ff95a2;
   --accent-amber: #efbc79;
   --accent-emerald: #78d7ba;
-}
-:root[data-theme="light"] {
-  --color-scheme: light;
-  --bg-app: #f5f8fb;
-  --bg-card: #fff;
-  --bg-card-hover: #edf4fa;
-  --text-primary: #101b27;
-  --text-secondary: #415568;
-  --text-muted: #52677a;
-  --line-ink: #71879b;
-  --text-inverse: #fff;
-  --accent-primary: #006194;
-  --accent-blue: #165599;
-  --border-card: #ccd9e4;
-  --accent-rose: #b32945;
-  --accent-amber: #905000;
-  --accent-emerald: #087155;
-}
-:root {
-  color-scheme: var(--color-scheme);
-  --bg-sidebar: var(--bg-card);
-  --bg-input: var(--bg-app);
-  --bg-surface: var(--bg-card-hover);
-  --bg-modal: var(--bg-card);
-  --border-subtle: var(--border-card);
+  --bg-sidebar: #050505;
+  --bg-input: #0D0D0D;
+  --bg-surface: #101010;
+  --bg-modal: var(--bg-surface);
+  --border-subtle: #1C1C1C;
   --border-strong: var(--line-ink);
   --border-focus: var(--accent-primary);
   --accent-primary-hover: color-mix(in srgb, var(--accent-primary), var(--text-primary) 20%);
@@ -99,7 +80,6 @@
   --accent-cyan: var(--accent-primary);
   --accent-electric: var(--accent-blue);
   --accent-indigo: var(--accent-blue);
-  --accent-violet: var(--accent-blue);
   --accent-danger: var(--accent-rose);
   --accent-crimson: var(--accent-rose);
   --border-danger: var(--accent-danger);
@@ -116,7 +96,7 @@
   --rule: var(--border-card);
   --surface: var(--bg-app);
   --curve: var(--radius-md);
-  --selected-surface: var(--accent-primary-alpha);
+  --selected-surface: #141C24;
   --control-size: 36px;
   --touch-size: 44px;
   --muted-ink: var(--text-muted);

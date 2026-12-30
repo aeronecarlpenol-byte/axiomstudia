@@ -34,6 +34,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         ) or (
             relative is not None and len(relative.parts) == 3 and
             relative.parts[0] == 'js' and relative.parts[1] == 'views' and relative.suffix.lower() == '.js'
+        ) or (
+            relative is not None and relative.parts[:2] == ('assets', 'fonts') and
+            len(relative.parts) == 3 and relative.suffix.lower() == '.woff2'
         )
         if not allowed:
             self.send_error(404)
@@ -55,6 +58,7 @@ if __name__ == '__main__':
         '.html': 'text/html',
         '.json': 'application/json',
         '.svg': 'image/svg+xml',
+        '.woff2': 'font/woff2',
     })
 
     socketserver.ThreadingTCPServer.allow_reuse_address = True

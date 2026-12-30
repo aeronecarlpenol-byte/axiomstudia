@@ -9,7 +9,6 @@ const icons = {
   Options: 'M5 12h.2M12 12h.2M19 12h.2',
   Notes: 'M3 4h18v16H3zM14 4v16',
   Navigation: 'M3 5h18M3 12h18M3 19h18',
-  Search: 'M16 16l5 5 M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0',
   Back: 'M20 12H4m7-7-7 7 7 7',
 };
 function icon(name) {
@@ -71,19 +70,18 @@ export function mountDesk(container, ctx) {
     'afterbegin',
     '<nav class="desk-rail">' +
       icon('Resources') +
-      icon('Tasks') + icon('Search') +
+      icon('Tasks') +
       '</nav><aside class="desk-drawer" hidden><header><strong></strong><button class="tool" id="pin">Pin</button><button class="tool" id="dismiss" aria-label="Close drawer">×</button></header></aside>',
   );
-  for (const name of ['Resources', 'Tasks', 'Search', 'Focus', 'Notes']) {
+  for (const name of ['Resources', 'Tasks', 'Focus', 'Notes']) {
     const label = document.createElement('span');
     label.textContent = name;
     tool(name).append(label);
   }
-  tool('Search').setAttribute('aria-haspopup', 'dialog');
   const drawer = $('.desk-drawer');
   drawer.insertAdjacentHTML(
     'beforeend',
-    '<section id="desk-tasks"></section><section id="desk-options"><label>Layout<select id="desk-view"><option value="split">Split view</option><option value="material">Material only</option><option value="notes">Notes only</option></select></label><label><input type="checkbox" id="reverse"> Notes on the left</label><label>Notes size<input type="range" min="14" max="22" id="reading"></label><details><summary>Keyboard shortcuts</summary>Ctrl / ⌘ K · Search<br>\\ · Toggle notes<br>Esc · Close panel or exit focus<br>Ctrl / ⌘ B, I, U · Format</details></section>',
+    '<section id="desk-tasks"></section><section id="desk-options"><label>Layout<select id="desk-view"><option value="split">Split view</option><option value="material">Material only</option><option value="notes">Notes only</option></select></label><label><input type="checkbox" id="reverse"> Notes on the left</label><label>Notes size<input type="range" min="14" max="22" id="reading"></label><details><summary>Keyboard shortcuts</summary>\\ · Toggle notes<br>Esc · Close panel or exit focus<br>Ctrl / ⌘ B, I, U · Format</details></section>',
   );
   const panels = {
     Resources: $('#ws-panel-resources'),
@@ -395,10 +393,6 @@ export function mountDesk(container, ctx) {
     taskSelect.disabled = timer.state !== 'idle';
     for (const b of presets.children) b.disabled = taskSelect.disabled;
   }
-  if (sessionStorage.getItem('axiom_open_notes')) {
-    state.view = 'notes';
-    sessionStorage.removeItem('axiom_open_notes');
-  }
   setupLibrary();
   setupNotes();
   setupPdf();
@@ -428,10 +422,9 @@ export function mountDesk(container, ctx) {
     host.removeAttribute('data-collapsed');
     host.insertAdjacentHTML(
       'afterbegin',
-      '<input type="search" placeholder="Search resources" aria-label="Search resources"><select aria-label="Folder"></select>',
+      '<select aria-label="Folder"></select>',
     );
-    const search = host.querySelector('input'),
-      filter = host.querySelector('select');
+    const filter = host.querySelector('select');
     const folders = db.getResourceFolders().filter((f) => !f.subjectId || f.subjectId === subject.id);
     filter.add(new Option('All folders', ''));
     filter.add(new Option('Recent', 'recent'));
@@ -446,15 +439,10 @@ export function mountDesk(container, ctx) {
           String(lookup(a).lastOpenedAt || lookup(a).createdAt || ''),
         ),
     );
-    search.oninput = filter.onchange = () =>
+    filter.onchange = () =>
       recent.forEach((card, i) => {
         const r = lookup(card);
-        card.hidden = !!(
-          (filter.value === 'recent' ? i >= 5 : filter.value && filter.value !== r.folderId) ||
-          !String(r.title || '')
-            .toLowerCase()
-            .includes(search.value.toLowerCase())
-        );
+        card.hidden = filter.value === 'recent' ? i >= 5 : !!filter.value && filter.value !== r.folderId;
         card.style.order = filter.value === 'recent' ? i : '';
       });
     for (const card of cards) {

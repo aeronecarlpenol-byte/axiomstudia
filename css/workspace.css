@@ -1,6 +1,6 @@
 /* ==========================================================================
    WORKSPACE.CSS — Compact Single-Page Subject Workspace Command Center
-   JJK × AiB aesthetic: Clean, unified, single-page command center.
+   Subject workspace and document controls.
    Structure:
      1. Subject Header (Name, code, instructor, short description)
      2. Tasks to Study (Topics treated as study tasks with status, due date, priority, type)
@@ -965,37 +965,6 @@
   background: rgba(255, 0, 59, 0.08);
 }
 
-/* ── PDF Search Bar ──────────────────────────────────────────────────────── */
-.ws-pdf-search-bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
-  background: var(--bg-card);
-  border-bottom: 1px solid rgba(22, 119, 255, 0.18);
-}
-.ws-pdf-search-input {
-  flex: 1;
-  max-width: 260px;
-  padding: 3px 8px;
-  background: var(--bg-surface);
-  border: 1px solid rgba(22, 119, 255, 0.3);
-  border-radius: 2px;
-  color: var(--text-primary);
-  font-family: var(--font-mono);
-  font-size: 0.74rem;
-}
-.ws-pdf-search-input:focus {
-  outline: none;
-  border-color: var(--accent-primary);
-}
-.ws-pdf-search-count {
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
-  color: var(--accent-amber);
-  min-width: 70px;
-}
-
 /* ── PDF Body: Thumbnail Sidebar + Viewport ──────────────────────────────── */
 .ws-pdf-body {
   display: flex;
@@ -1313,7 +1282,7 @@ body:has(.ws-pdf-viewer-panel.fullscreen) :is(.sidebar, .mobile-nav) {
 }
 
 /* The page entrance animation would anchor the fixed viewer to the workspace. */
-html[data-theme="dark"] .content-area > .ws-container:has(.ws-pdf-viewer-panel.fullscreen) {
+.content-area > .ws-container:has(.ws-pdf-viewer-panel.fullscreen) {
   animation: none;
 }
 
@@ -2096,7 +2065,7 @@ body.ws-reader-active .ws-container {
     font-weight: 700;
     text-transform: uppercase;
     background: var(--bg-surface);
-    border: 1px solid rgba(185, 154, 232, 0.55);
+    border: 1px solid var(--border-strong);
     color: var(--text-muted);
     border-radius: 8px;
     cursor: pointer;
@@ -2349,7 +2318,7 @@ body.ws-reader-active .ws-container { min-height: 0; flex: 1; }
   #ws-pdf-focus-panel #ws-focus-timer-text { font-size: 34px !important; }
 }
 .ws-notes-toolbar { display:flex;align-items:center;gap:4px;flex-wrap:wrap;padding:8px 12px;border-bottom:1px solid var(--border-subtle); }
-.ws-mobile-tab { border:1px solid rgba(185,154,232,.85) !important; border-radius:0 !important; background:rgba(18,18,26,.96) !important; color:var(--text-primary) !important; box-shadow: none; }
+.ws-mobile-tab { border:1px solid var(--border-strong) !important; border-radius:0 !important; background:var(--bg-surface) !important; color:var(--text-primary) !important; box-shadow: none; }
 .ws-mobile-tab:hover { border-color:var(--accent-primary) !important; background:var(--selected-surface) !important; }
 .ws-mobile-tab.active { border:2px solid var(--accent-primary) !important; background:var(--selected-surface) !important; box-shadow: none; }
 .ws-notes-toolbar #ws-import-outline { margin-left:auto; }
@@ -2365,16 +2334,16 @@ body.ws-reader-active .ws-container { min-height: 0; flex: 1; }
 .ws-checklist-main svg { width:25px;height:24px;fill:none;stroke:currentColor;stroke-width:4;stroke-linecap:square;stroke-linejoin:miter; }
 .ws-checklist-menu-toggle { display:grid;place-items:center;width:22px;padding:0 4px;border-left:1px solid var(--border-subtle)!important;border-radius:0 8px 8px 0; }
 .ws-checklist-menu-toggle svg { width:13px;height:13px;fill:currentColor; }
-.ws-checklist-control button:hover,.ws-checklist-control button[aria-pressed="true"],.ws-checklist-menu-toggle[aria-expanded="true"] { background:rgba(185,154,232,.16); }
+.ws-checklist-control button:hover,.ws-checklist-control button[aria-pressed="true"],.ws-checklist-menu-toggle[aria-expanded="true"] { background:var(--selected-surface); }
 .ws-checklist-menu { position:absolute;z-index:5;top:calc(100% + 5px);left:0;min-width:170px;padding:4px;background:var(--bg-card);border:1px solid var(--border-card);box-shadow: none; }
 .ws-checklist-menu[hidden] { display:none; }
 .ws-checklist-menu button { display:block;width:100%;padding:8px 10px;text-align:left;color:var(--text-primary); }
-.ws-checklist-menu button:hover { background:rgba(185,154,232,.16); }
+.ws-checklist-menu button:hover { background:var(--selected-surface); }
 .ws-notes-editor li.ws-check-item { list-style:none;position:relative;padding-left:1.9em; }
 .ws-notes-editor .ws-note-check { position:absolute;left:0;top:.35em;width:1.05em;height:1.05em;border:1.5px solid var(--accent-primary);border-radius:2px;cursor:pointer;vertical-align:middle; }
 .ws-notes-editor li.is-checked > .ws-note-check { background:var(--accent-primary); }
 .ws-notes-editor li.is-checked > .ws-note-check::after { content:"";position:absolute;left:.28em;top:.06em;width:.28em;height:.55em;border:solid var(--text-inverse);border-width:0 2px 2px 0;transform:rotate(45deg); }
-.ws-notes-editor li.is-checked { color:var(--text-muted);text-decoration:line-through;text-decoration-color:rgba(185,154,232,.7); }
+.ws-notes-editor li.is-checked { color:var(--text-muted);text-decoration:line-through;text-decoration-color:var(--border-strong); }
 .ws-notes-actions { padding:4px 12px 10px; }
 .ws-import-dialog { width:min(780px,calc(100vw - 24px));max-width:none; }
 .ws-import-dialog textarea { width:100%;min-height:180px;resize:vertical; }

@@ -1,8 +1,11 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#000000">
+  <style>html { background: #000; color-scheme: dark; }</style>
   <title>Axiom Studia</title>
   <meta name="description" content="Axiom Studia">
   <link rel="icon" type="image/png" href="assets/axiom-logo.png">
@@ -84,14 +87,11 @@
 
     <!-- Main Content Shell -->
     <div class="main-wrapper">
-      <div class="mobile-utility-bar" aria-label="Quick actions">
+      <div class="mobile-utility-bar">
         <a class="mobile-brand" href="#dashboard" aria-label="Axiom Studia dashboard">
           <span class="mobile-brand-logo" aria-hidden="true"><svg width="32" height="32" viewBox="0 0 36 32" fill="none" stroke="var(--accent-primary)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 29 16 4h4l14 25h-6L18 11 8 29M11 24h10"/><circle cx="22" cy="24" r="1.5" fill="var(--accent-primary)"/></svg></span>
           <span class="app-brand-copy"><span class="app-brand-name">Axiom Studia</span></span>
         </a>
-        <div class="mobile-utility-actions">
-          <button type="button" class="mobile-utility-btn" id="mobile-search" aria-haspopup="dialog">Search</button>
-        </div>
       </div>
       <!-- Dynamic View Container -->
       <main id="main-content" class="content-area" tabindex="-1">

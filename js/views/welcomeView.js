@@ -1,4 +1,3 @@
-import { blueprint } from './blueprint.js';
 import { db } from '../db.js';
 import { setupFields, validateStudentDetails, saveStudentDetails } from '../studentProfile.js';
 
@@ -6,7 +5,7 @@ export function renderWelcome(container) {
   const profile = db.getUserProfile() || {};
   container.innerHTML = `
     <section class="welcome-card" aria-labelledby="welcome-heading">
-      ${blueprint}
+      <img class="welcome-art" src="assets/jjk-group.jpg" alt="">
       <h1 id="welcome-heading">Welcome to Axiom Studia</h1>
       <form id="welcome-form" novalidate>
         ${setupFields.map(({ key, label, placeholder, autocomplete }) => `

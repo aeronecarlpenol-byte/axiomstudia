@@ -68,7 +68,8 @@ seed.resources = Array.from({length:40}, (_,i)=>({id:'r'+i,subjectId:'math',type
       await page.locator('.subject-picker, .ws-container').first().waitFor();
       if (width === 1365) {
         assert.equal(await page.locator('[data-choose-subject]').count(), 3);
-        await page.fill('.subject-picker input', 'circuits');
+        assert.equal(await page.locator('.subject-picker input').count(), 0);
+        await page.focus('[data-choose-subject="circuits"]');
         await page.keyboard.press('Enter');
         assert.equal(await page.inputValue('#ws-subject-dropdown'), 'circuits');
         await page.click('[data-tool=Back]');

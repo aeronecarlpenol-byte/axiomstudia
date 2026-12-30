@@ -3,7 +3,6 @@ import { recommendations } from '../recommend.js';
 import { subjectStudyTimeMarkup } from '../subjectStudyTime.js';
 import { mountFocusHistory } from './focusHistory.js';
 import { calculateGWA } from '../grading.js';
-import { blueprint } from './blueprint.js';
 import { db } from '../db.js';
 import { taskScheduledDate } from '../taskSchedule.js';
 import { agendaIsDone, CALENDAR_TYPES } from '../calendarClassification.js';
@@ -161,19 +160,10 @@ export function renderDashboard(container) {
     container.innerHTML = `
       <div class="dash-command-center">
 
-        <header class="study-header">
-          <div>
-            <div class="term-label">${escapeText([period.semester,period.schoolYear].filter(Boolean).join(' / ') || 'Academic overview')}</div>
-            <h1 class="jjk-eyebrow">${greeting}${displayName ? ", "+displayName : ""}</h1>
-          </div>
-          <a href="#focus" class="btn btn-secondary">
-            ${icon('timer')}
-            Focus timer
-          </a>
-        </header>
         <section class="study-plan" aria-labelledby="suggest-title">
           <div class="study-copy">
-            <div class="figure-label">01 &nbsp; / &nbsp; Up next</div>
+            <div class="term-label">${escapeText([period.semester,period.schoolYear].filter(Boolean).join(' / ') || 'Academic overview')}</div>
+            <h1 class="jjk-eyebrow">${greeting}${displayName ? ", "+displayName : ""}</h1>
             <h2 id="suggest-title">Workspace</h2>
             <p id="suggest-reason"></p>
             <div class="suggest-actions">
@@ -181,7 +171,7 @@ export function renderDashboard(container) {
               <button id="suggest-next" class="btn btn-ghost btn-sm">Next</button>
             </div>
           </div>
-          ${blueprint}
+          <img class="jjk-group-art" src="assets/jjk-group.jpg" width="736" height="414" alt="">
         </section>
 
         <!-- ── 2. SUMMARY METRIC STRIP ─────────────────────────────────── -->

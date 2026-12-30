@@ -1,5 +1,5 @@
 /* ============================================================
-   CARDS — Glowing Dark Blue Border Surfaces (JJK × AIB)
+   CARDS
    ============================================================ */
 .card {
   background: var(--bg-card);
@@ -282,7 +282,7 @@ input:focus, textarea:focus, select:focus {
 }
 
 /* ============================================================
-   TOAST NOTIFICATIONS — Cursed Energy Glow
+   TOAST NOTIFICATIONS
    ============================================================ */
 #toast-container {
   position: fixed;

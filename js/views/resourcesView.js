@@ -16,7 +16,6 @@ export function renderResources(container, view = {}) {
   let saved;
   try { saved = JSON.parse(localStorage.getItem(preferencesKey)); } catch {}
   let subjectFilter = saved?.subject || '';
-  let search = view.search || '';
   let term = saved?.term ?? db.getAcademicPeriod().semester ?? '';
   let type = saved?.type || '';
   let sort = saved?.sort || 'recent';
@@ -95,7 +94,6 @@ export function renderResources(container, view = {}) {
       <div class="library-card-actions"><button type="button" class="btn btn-secondary" id="btn-add-folder">+ New Folder</button><button class="btn btn-primary" id="btn-add-resource">+ Add resource</button></div>
     </div>
     <div class="library-toolbar">
-      <div><label class="form-label" for="resource-search">Search library</label><input id="resource-search" type="search" placeholder="Search subjects, titles, or notes\u2026" value="${escapeHtml(search)}"></div>
       <div><label class="form-label" for="resource-term-filter">Term</label><select id="resource-term-filter"><option value="">All terms</option><option value="1st Semester" ${term === '1st Semester' ? 'selected' : ''}>1st Term</option><option value="2nd Semester" ${term === '2nd Semester' ? 'selected' : ''}>2nd Term</option><option value="3rd Semester" ${term==='3rd Semester'?'selected':''}>3rd Term</option></select></div>
       <div><label class="form-label" for="resource-subject-filter">Subject</label><select id="resource-subject-filter"><option value="">All Subjects</option>${groups.map(s => `<option value="${escapeHtml(s.id)}" ${subjectFilter === s.id ? 'selected' : ''}>${escapeHtml(s.name)} (${resources.filter(r => groupId(r) === s.id).length})</option>`).join('')}</select></div>
       <label>Type<select id="library-type"><option value="">All types</option><option value="pdf">PDF</option><option value="video">YouTube</option><option value="playlist">Playlists</option><option value="image">Images</option><option value="other">Other</option></select></label>
@@ -117,28 +115,23 @@ export function renderResources(container, view = {}) {
     };
     const time = r => Date.parse(r.lastOpenedAt || r.updatedAt || r.dateAdded || r.createdAt) || 0;
     function renderGroups() {
-      view.search = search;
-      const query = search.trim().toLocaleLowerCase();
       let shown = 0;
       container.querySelector('#resource-library').innerHTML = groups.filter(s => !subjectFilter || s.id === subjectFilter).map(subject => {
         const all = resources.filter(r => groupId(r) === subject.id);
-        const subjectMatches = `${subject.name} ${subject.code}`.toLocaleLowerCase().includes(query);
         const subjectFolders = folders.filter(folder => groupId(folder) === subject.id);
-        const filtered = all.filter(r => (!type || kind(r) === type) && (sort !== 'pins' || pins.has(r.id)));
-        filtered.sort((a,b) => Number(pins.has(b.id)) - Number(pins.has(a.id)) ||
+        const matches = all.filter(r => (!type || kind(r) === type) && (sort !== 'pins' || pins.has(r.id)));
+        matches.sort((a,b) => Number(pins.has(b.id)) - Number(pins.has(a.id)) ||
           (sort === 'name' ? String(a.title).localeCompare(b.title) : time(b) - time(a)));
-        const matches = filtered.filter(r => !query || subjectMatches || [r.title, r.description, r.category, r.type, r.url, r.domain, r.pdfFileName, db.getTopicById(r.topicId)?.name, subjectFolders.find(folder => folder.id === r.folderId)?.title].join(' ').toLocaleLowerCase().includes(query));
-        const visibleFolders = subjectFolders.filter(folder => (!type && sort !== "pins") || matches.some(r => r.folderId === folder.id)).filter(folder => !query || subjectMatches || folder.title.toLocaleLowerCase().includes(query) || matches.some(r => r.folderId === folder.id));
+        const visibleFolders = subjectFolders.filter(folder => (!type && sort !== "pins") || matches.some(r => r.folderId === folder.id));
         if ((type || sort === 'pins') && !matches.length) return '';
         const loose = matches.filter(r => !subjectFolders.some(folder => folder.id === r.folderId));
-        if (query && !subjectMatches && !matches.length && !visibleFolders.length) return '';
         shown++;
-        return `<details class="resource-group library-subject" data-subject-group="${escapeHtml(subject.id)}" ${query || !collapsed.has(subject.id) ? 'open' : ''}>
-          <summary><h3>${escapeHtml(subject.name)}</h3><span class="library-count">${query ? `${matches.length} of ` : ''}${all.length} resource${all.length === 1 ? '' : 's'}</span><span class="library-chevron" aria-hidden="true">\u2304</span></summary>
+        return `<details class="resource-group library-subject" data-subject-group="${escapeHtml(subject.id)}" ${!collapsed.has(subject.id) ? 'open' : ''}>
+          <summary><h3>${escapeHtml(subject.name)}</h3><span class="library-count">${all.length} resource${all.length === 1 ? '' : 's'}</span><span class="library-chevron" aria-hidden="true">\u2304</span></summary>
           ${visibleFolders.map(folder => {
             const contents = matches.filter(r => r.folderId === folder.id);
             const count = all.filter(r => r.folderId === folder.id).length;
-            return `<details class="library-folder" data-folder-id="${escapeHtml(folder.id)}" ${query || !collapsedFolders.has(folder.id) ? 'open' : ''}>
+            return `<details class="library-folder" data-folder-id="${escapeHtml(folder.id)}" ${!collapsedFolders.has(folder.id) ? 'open' : ''}>
               <summary><span aria-hidden="true">📁</span><h4>${escapeHtml(folder.title)}</h4><span class="library-count">${count} resource${count === 1 ? '' : 's'}</span><span class="library-chevron" aria-hidden="true">⌄</span></summary>
               <div class="library-card-actions library-folder-actions"><button type="button" class="btn btn-ghost btn-sm" data-rename-folder="${escapeHtml(folder.id)}">Rename Folder</button><button type="button" class="btn btn-ghost btn-sm" data-delete-folder="${escapeHtml(folder.id)}">Remove Folder</button></div>
               <div class="resource-grid">${contents.length ? contents.map(renderCard).join('') : '<p class="library-empty">This folder is empty. Use Move on a resource to put it here.</p>'}</div>
@@ -147,7 +140,7 @@ export function renderResources(container, view = {}) {
           <div class="resource-grid">${loose.map(renderCard).join('')}${!all.length && !subjectFolders.length ? '<p class="library-empty">No resources yet.</p>' : ''}</div>
         </details>`;
       }).join('');
-      if (!shown) container.querySelector('#resource-library').innerHTML = '<p class="library-empty" role="status">No subjects or resources match. Try another search or change the filters.</p>';
+      if (!shown) container.querySelector('#resource-library').innerHTML = '<p class="library-empty" role="status">No resources match these filters. Try another subject or resource type.</p>';
       const library = container.querySelector('#resource-library');
       library.onclick = event => {
         if (event.target.closest('details.resource-options, button, a, summary')) return;
@@ -172,7 +165,6 @@ export function renderResources(container, view = {}) {
         };
       });
       container.querySelectorAll('[data-folder-id]').forEach(section => section.addEventListener('toggle', () => {
-        if (query) return;
         if (section.open) collapsedFolders.delete(section.dataset.folderId);
         else collapsedFolders.add(section.dataset.folderId);
       }));
@@ -185,7 +177,6 @@ export function renderResources(container, view = {}) {
         window.showToast?.('Folder removed. Its resources are still in your library.');
       }));
       container.querySelectorAll('[data-subject-group]').forEach(section => section.addEventListener('toggle', () => {
-        if (query) return;
         if (section.open) collapsed.delete(section.dataset.subjectGroup);
         else collapsed.add(section.dataset.subjectGroup);
       }));
@@ -214,7 +205,6 @@ export function renderResources(container, view = {}) {
       }));
     }
     renderGroups();
-    container.querySelector('#resource-search').addEventListener('input', event => { search = event.target.value; renderGroups(); });
     container.querySelector('#resource-term-filter').addEventListener('change', event => {
       term = event.target.value;
       subjectFilter='';
@@ -222,10 +212,10 @@ export function renderResources(container, view = {}) {
     });
     container.querySelector('#resource-subject-filter').addEventListener('change', event => { subjectFilter = event.target.value; save(); renderGroups(); });
     container.querySelector('#btn-add-folder').addEventListener('click', () => showFolderModal(() => {
-      search = ''; subjectFilter = ''; type = ''; sort = 'recent'; save(); render();
+      subjectFilter = ''; type = ''; sort = 'recent'; save(); render();
     }, subjectFilter === uncategorized ? '' : subjectFilter));
     container.querySelector('#btn-add-resource').addEventListener('click', () => showAddResourceModal(() => {
-      subjectFilter = ''; search = ''; type = ''; sort = 'recent'; collapsed.clear(); save(); render();
+      subjectFilter = ''; type = ''; sort = 'recent'; collapsed.clear(); save(); render();
     }, subjectFilter === uncategorized ? '' : subjectFilter));
   }
   render();

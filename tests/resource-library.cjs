@@ -68,7 +68,7 @@ const seed = {userProfile:{name:'Tester'},
     assert.equal(await page.locator('[data-subject-group]').count(),4);
     assert.equal(await group('math').getByRole('img', { name: 'PDF' }).locator('svg[data-icon=file] path').count(), 1);
     assert.equal(await group('circuits').locator('.library-chevron').textContent(), '\u2304');
-    assert.equal(await page.locator('#resource-search').getAttribute('placeholder'), 'Search subjects, titles, or notes\u2026');
+    assert.equal(await page.locator('#resource-search, input[type=search]').count(), 0);
     assert.doesNotMatch(await page.locator('#main-content').innerText(), /[\u00c2\u00c3\u00e2\u00f0]/);
     // A saved YouTube video uses a correctly rendered play symbol.
     await page.evaluate(async () => {
@@ -90,15 +90,12 @@ const seed = {userProfile:{name:'Tester'},
     assert.equal(await group('math').getAttribute('open'),null);
     await group('math').locator(':scope > summary').press('Enter');
     assert.notEqual(await group('math').getAttribute('open'),null);
-    await page.locator('#resource-search').fill('differential');
-    assert.equal(await page.locator('[data-subject-group]').count(),1);
-    await page.locator('#resource-search').fill('circuit analysis');
-    assert.equal(await group('circuits').locator('.resource-card').count(),1);
-    await page.locator('#resource-search').fill('nothing-matches');
-    assert.match(await page.locator('#resource-library').textContent(),/No subjects or resources/);
-    await page.locator('#resource-search').fill('');
     await page.locator('#resource-subject-filter').selectOption('circuits');
     assert.equal(await page.locator('[data-subject-group]').count(),1);
+    assert.equal(await group('circuits').locator('.resource-card').count(),1);
+    await page.selectOption('#library-sort', 'pins');
+    assert.match(await page.locator('#resource-library').textContent(), /No resources match/);
+    await page.selectOption('#library-sort', 'recent');
     await page.locator('#resource-subject-filter').selectOption('');
     await group('math').locator('.resource-options summary').click();
     await group('math').locator('[data-action="move-resource"]').click();
@@ -163,7 +160,7 @@ const seed = {userProfile:{name:'Tester'},
     assert.match(await page.locator('#resource-modal').textContent(),/Create a subject/);
     assert.equal(await page.locator('#save-res-btn').isDisabled(),true);
     assert.deepEqual(errors,[]);
-    console.log('Subject grouping, search, filters, required assignment, moves, PDF storage, viewer handoffs, refresh preservation, and mobile layout passed.');
+    console.log('Subject grouping, filters, required assignment, moves, PDF storage, viewer handoffs, refresh preservation, and mobile layout passed.');
   } finally { await browser.close(); }
 })().catch(error=>{console.error(error);process.exitCode=1;});
 

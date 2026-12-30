@@ -19,7 +19,6 @@ export function showSubjectPicker(container, enter, addSubject) {
         <button class="btn btn-primary" type="button" id="picker-add" aria-label="Add subject">+ Add<span> subject</span></button>
       </header>
       <div class="picker-filters">
-        <input type="search" placeholder="Search by name or code" aria-label="Search subjects">
         <select aria-label="Academic period"><option value="current">Current term</option><option value="all">All terms</option></select>
       </div>
       <div class="picker-list"></div>
@@ -27,7 +26,6 @@ export function showSubjectPicker(container, enter, addSubject) {
       <button type="button" class="btn btn-secondary" id="picker-general">Open general workspace</button>
     </section>`;
   const root = container.querySelector('.subject-picker');
-  const search = root.querySelector('input');
   const period = root.querySelector('select');
   const list = root.querySelector('.picker-list');
   const general = root.querySelector('#picker-general');
@@ -35,12 +33,10 @@ export function showSubjectPicker(container, enter, addSubject) {
   general.hidden = current.length > 0;
   general.onclick = () => enter(null);
   period.hidden = all.length === current.length;
-  root.querySelector('.picker-filters').hidden = !all.length;
+  root.querySelector('.picker-filters').hidden = period.hidden;
 
   function update() {
-    const query = search.value.trim().toLowerCase();
-    const matches = (period.value === 'all' ? all : current)
-      .filter(s => [s.name, s.code].join(' ').toLowerCase().includes(query))
+    const matches = (period.value === 'all' ? all : current).slice()
       .sort((a, b) => Number(b.id === recent) - Number(a.id === recent) ||
         String(a.name || a.code).localeCompare(b.name || b.code));
     list.replaceChildren();
@@ -61,9 +57,11 @@ export function showSubjectPicker(container, enter, addSubject) {
       button.querySelector('strong').textContent = name;
       const count = resources.get(subject.id) || 0;
       const details = [code && code !== mark.textContent && code !== name && code, count + (count === 1 ? ' resource' : ' resources')];
-      const grade = averageGrade(subject.grades || {}, grading, true);
-      if (subject.units) details.push(subject.units + ' units');
-      if (grade != null) details.push('Final ' + grade.toFixed(2));
+      const grades = subject.grades || {};
+      const final = averageGrade(grades, grading, true);
+      const grade = final ?? averageGrade(grades, grading);
+      if (subject.units) details.push(subject.units + (Number(subject.units) === 1 ? ' unit' : ' units'));
+      if (grade != null) details.push((final == null ? 'Current ' : 'Final ') + grade.toFixed(2));
       const related = tasks.filter(t => t.subjectId === subject.id);
       if (related.length) {
         const progress = document.createElement('progress');
@@ -83,13 +81,9 @@ export function showSubjectPicker(container, enter, addSubject) {
       list.append(button);
     }
     root.querySelector('[role=status]').textContent = matches.length ? '' :
-      query ? 'No matches. Try another name or code.' :
       all.length ? 'No subjects this term. Choose All terms or add a subject.' :
       'Add your first subject to keep your resources and notes together.';
   }
-  search.oninput = period.onchange = update;
-  search.onkeydown = event => {
-    if (event.key === 'Enter' && list.childElementCount === 1) list.firstElementChild.click();
-  };
+  period.onchange = update;
   update();
 }

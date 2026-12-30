@@ -29,15 +29,11 @@ let pdfViewerState = {
   spaceDown: false,
   thumbsOpen: false,
   thumbsWidth: 115,
-  searchQuery: '',
-  searchResults: [],
-  searchIndex: 0,
   // Concurrency & large file handling
   renderSequence: 0,
   activeRenderTask: null,
   activeRenderPromise: null,
   activeBlobUrl: null,
-  searchSequence: 0
 };
 let pdfKeyHandler = null;
 let pdfKeyUpHandler = null;
@@ -1064,8 +1060,6 @@ export function renderSubjects(container) {
       pdfViewerState.scale = 1.0;
       pdfViewerState.filename = '';
       pdfViewerState.subjectId = null;
-      pdfViewerState.searchResults = [];
-      pdfViewerState.searchQuery = '';
       pdfViewerState.thumbsOpen = false;
       render();
     });
@@ -1419,7 +1413,7 @@ export function renderSubjects(container) {
       if (['input', 'textarea', 'select'].includes(activeTag) || document.activeElement?.isContentEditable) {
         return; // Don't intercept while typing in forms
       }
-      // Escape: Exit fullscreen or dismiss search
+      // Escape: Exit fullscreen
       if (e.key === 'Escape') {
         if (viewerFullscreen) {
           setPdfFullscreen(false);
@@ -1864,8 +1858,6 @@ export function renderSubjects(container) {
         pdfViewerState.filename = filename;
         pdfViewerState.subjectId = subjectId;
         pdfViewerState.resourceId = resourceId;
-        pdfViewerState.searchResults = [];
-        pdfViewerState.searchQuery = '';
 
         // Restore saved reading progress if available
         const savedProgress = loadReadingProgress();

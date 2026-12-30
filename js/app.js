@@ -1,8 +1,7 @@
-import { mountPalette } from './palette.js';
 import { formatStudyMinutes } from './studyTime.js';
 /**
  * FOCUS//ECE — Application Master Controller
- * Initializes themes, routing, global shortcuts, "I'm Lost" engine, and session logging.
+ * Initializes routing, global shortcuts, "I'm Lost" engine, and session logging.
  */
 
 import { db } from './db.js';
@@ -21,7 +20,6 @@ import { renderGradePlanner } from './views/gradePlannerView.js';
 import { renderCalendar } from './views/calendarView.js';
 import { renderAnalytics } from './views/analyticsView.js';
 import { renderSettings } from './views/settingsView.js';
-import { renderFocus } from './views/focusView.js';
 import { renderTasks } from './views/tasksView.js';
 import { renderResources } from './views/resourcesView.js';
 
@@ -68,11 +66,6 @@ class FocusApp {
 
   refreshProfile() {
     const profile = db.getUserProfile();
-    const theme = profile?.theme || 'dark';
-    if (this.theme !== theme) {
-      this.theme = theme;
-      document.documentElement.dataset.theme = theme;
-    }
     const link = document.querySelector('.student-link');
     const name = String(profile?.name || '').trim() || 'Student';
     link.querySelector('span').textContent = name.slice(0, 1).toUpperCase();
@@ -91,7 +84,6 @@ class FocusApp {
       analytics: renderAnalytics,
       settings: renderSettings,
       admin: renderAdmin,
-      focus: renderFocus,
       tasks: renderTasks,
       resources: renderResources
     };
@@ -112,7 +104,10 @@ class FocusApp {
   setupGlobalEvents() {
     this.setupDialogFallback();
     this.setupNavigationToggle();
-    mountPalette(this.router);
+    for (const link of document.querySelectorAll('#desktop-navigation .nav-item')) {
+      link.title = link.getAttribute('aria-label') || link.textContent.trim();
+      link.setAttribute('aria-label', link.title);
+    }
     // Keyboard shortcuts
     window.addEventListener('keydown', (e) => {
       if (this.starting || !profileComplete()) return;
@@ -120,16 +115,6 @@ class FocusApp {
       if (e.key === 'Escape') {
         const openDialog = document.querySelector('dialog[open]');
         if (openDialog) openDialog.close();
-      }
-
-      // Spacebar: toggle timer if on focus page and not inside input/textarea
-      if (e.code === 'Space' && window.location.hash === '#focus') {
-        const activeTag = document.activeElement?.tagName?.toLowerCase();
-        if (activeTag !== 'input' && activeTag !== 'textarea' && activeTag !== 'select') {
-          e.preventDefault();
-          if (timer.state === 'running') timer.pause();
-          else timer.start();
-        }
       }
 
       // Ctrl+Shift+A: secret admin shortcut
@@ -159,7 +144,6 @@ class FocusApp {
       const subject = event.target.closest('a[data-study-subject]');
       if (subject) sessionStorage.setItem('axiom_target_subject_id', decodeURIComponent(subject.dataset.studySubject));
       if (event.target.closest('[data-tool="Navigation"]')) openNavigation(true);
-      if (event.target.closest('[data-tool="Search"]')) document.querySelector('.palette-launch').click();
     });
     dialog.onclick = event => {
       if (event.target === dialog || event.target.closest('a, #close-mobile-more')) dialog.close();

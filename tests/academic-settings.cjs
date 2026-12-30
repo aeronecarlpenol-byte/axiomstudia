@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const root = path.resolve(__dirname, '..');
 const storageKey = 'axiom_studia_database_v16';
 const seed = {
-  userProfile: { name: 'Aerone', section:'A', major:'Engineering', semester: '1st Semester', schoolYear: '2025–2026', theme: 'dark', dailyFocusGoalMinutes: 240, purposeStatement: 'Keep this saved data.' },
+  userProfile: { name: 'Aerone', section:'A', major:'Engineering', semester: '1st Semester', schoolYear: '2025–2026', theme: 'light', dailyFocusGoalMinutes: 240, purposeStatement: 'Keep this saved data.' },
   subjects: [
     { id: 'ee', code: 'EE124', name: 'Electrical Engineering', units: 3, grades: { prelim: 7, midterm: 3, endterm: null }, targetGrade: 6 },
     { id: 'math', code: 'MATH', name: 'Mathematics', units: 3, grades: { prelim: 8, midterm: 9 }, academicPeriod: { semester: '3rd Semester', schoolYear: '2024–2025' } },
@@ -52,14 +52,13 @@ const seed = {
     assert.equal(await page.locator('#academic-semester').inputValue(), '1st Semester');
     assert.deepEqual(await page.locator('#academic-semester option:not([disabled])').allTextContents(), ['1st Semester', '2nd Semester', '3rd Semester']);
     assert.equal(await page.locator('#academic-school-year').inputValue(), '2025–2026');
-    await page.selectOption('#appearance', 'light');
-    assert.equal(await page.getAttribute('html', 'data-theme'), 'light');
+    await page.emulateMedia({ colorScheme: 'light' });
     await page.reload();
-    await page.waitForSelector('#appearance');
-    assert.equal(await page.getAttribute('html', 'data-theme'), 'light');
-    assert.equal(await page.inputValue('#appearance'), 'light');
-    await page.selectOption('#appearance', 'dark');
-    assert.equal(await page.getAttribute('html', 'data-theme'), 'dark');
+    await page.waitForSelector('#profile-form');
+    assert.equal(await page.locator('#appearance, input[type="search"]').count(), 0);
+    assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme), 'dark');
+    assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(0, 0, 0)');
+    assert.equal((await database()).userProfile.theme, 'light', 'Ignore legacy preferences without rewriting profile data');
     assert.equal(await page.locator('#purpose-form, #btn-theme-dark, #btn-theme-light').count(), 0);
     assert.doesNotMatch(await page.locator('#main-content').innerText(), /Appearance & Atmosphere|Personal Purpose Statement/);
     await page.locator('#academic-semester').selectOption('2nd Semester');
@@ -137,9 +136,10 @@ const seed = {
         assert.equal(await page.locator('#ws-btn-start-pause').isVisible(), true);
       }
     }
-    await navigate('focus');
-    assert.equal(await page.locator('#btn-why-doing-this').count(), 0);
-    assert.equal(await page.locator('#btn-settle-meditation').isVisible(), true);
+    await page.goto('http://axiom.test/#focus');
+    await page.waitForURL('**/#dashboard');
+    await page.locator('#suggest-start').waitFor();
+    assert.equal(await page.locator('#btn-why-doing-this, #btn-settle-meditation, #focus-wrapper').count(), 0);
     assert.deepEqual((await database()).subjects, saved.subjects);
     const created = await page.evaluate(async () => {
       const { db } = await import('/js/db.js');
