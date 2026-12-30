@@ -7,7 +7,7 @@ import { soundEngine } from './audio.js';
 
 const DURATION_KEY = 'axiom_studia_study_duration';
 const SECONDS_KEY = 'axiom_studia_study_duration_seconds';
-const ACTIVE_KEY = 'axiom_studia_active_timer';
+const ACTIVE_KEY = (globalThis.axiomScope || '') + 'axiom_studia_active_timer';
 export const MAX_DURATION_SECONDS = 99 * 3600 + 59 * 60 + 59;
 export const isValidStudyDuration = minutes => Number.isFinite(minutes) && Math.abs(minutes * 60 - Math.round(minutes * 60)) < 1e-8 && minutes > 0 &&
   minutes * 60 <= MAX_DURATION_SECONDS;

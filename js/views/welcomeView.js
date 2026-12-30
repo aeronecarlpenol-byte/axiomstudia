@@ -1,4 +1,5 @@
 import { db } from '../db.js';
+import { leaveWorkspace } from '../leaveWorkspace.js';
 import { setupFields, validateStudentDetails, saveStudentDetails } from '../studentProfile.js';
 
 export function renderWelcome(container) {
@@ -18,8 +19,11 @@ export function renderWelcome(container) {
         <p class="profile-save-status" role="status" aria-live="polite"></p>
         <button class="btn btn-primary" type="submit">Start</button>
       </form>
+      <button class="btn btn-ghost" type="button" id="leave-welcome">${globalThis.axiomAccount ? 'Sign out' : 'Back to sign in'}</button>
     </section>`;
   const form = container.querySelector('form');
+  const leave = container.querySelector('#leave-welcome');
+  leave.onclick = () => leaveWorkspace(leave, form.querySelector('[role=status]'));
   for (const { key } of setupFields) form.elements.namedItem(key).value = profile[key] || '';
   // Hash changes must not discard a failed save or an in-progress form.
   form.addEventListener('input', e => {

@@ -137,3 +137,34 @@ only login, and the visible anonymous workspace settings remained unchanged.
 
 References: [Anonymous sign-ins](https://supabase.com/docs/guides/auth/auth-anonymous),
 [Row-level security](https://supabase.com/docs/guides/database/postgres/row-level-security).
+
+## Student accounts and the sign-in intro
+
+The December 2026 release adds a separate account_workspaces table and
+save_account_workspace function. Apply 202612300001_account_workspaces.sql
+once after the guest migrations. The guest table, roles and admin allowlist
+remain independent. Rolling back the frontend to b2ab6da leaves both tables
+intact. Never drop the new table as part of a frontend rollback.
+
+The production authentication callback is https://axiomstudia.vercel.app/.
+In Supabase Authentication, allow that exact redirect URL, configure the site
+URL, and keep email verification enabled. Confirmation and password reset
+links should open on the same browser profile that requested the link.
+Check SMTP delivery before onboarding a larger audience.
+
+The app checks the public Auth settings on page load. To enable Google,
+Facebook or GitHub, configure the OAuth app for that provider with the
+callback shown by the Supabase dashboard. Enter its credentials only in
+Supabase Authentication and enable it after testing. A reload refreshes
+availability. No provider secret belongs in this repository.
+
+Each browser tab remembers its entry choice in session storage. Settings
+offers sign-in for guests and sign-out for members. Only an empty account
+can accept an explicit guest copy. Copies are independent after that point.
+Guest and member PDF stores are local to the device. Signing out preserves
+local caches, so use a trusted browser profile.
+
+Run pnpm test, then node tests/account-browser.cjs with Playwright and
+@supabase/supabase-js@2.57.4 on NODE_PATH and EDGE_PATH set if necessary.
+The browser test runs the pinned SDK against intercepted HTTP responses,
+without sending credentials or creating production users.

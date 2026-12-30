@@ -16,6 +16,7 @@ const key = 'axiom_studia_database_v16';
       return route.fulfill({ contentType: { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.png': 'image/png' }[path.extname(file)] || 'application/octet-stream', body: fs.readFileSync(file) });
     });
     await context.addInitScript(key=>{
+      sessionStorage.setItem('studia-entry','guest');
       if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({userProfile:{name:'Student',major:'Engineering',section:'A'},subjects:[],resources:[],tasks:[],focusSessions:[]}));
     },key);
     let page = await context.newPage();

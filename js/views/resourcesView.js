@@ -10,7 +10,7 @@ import { resolveResourceName } from '../resourceMetadata.js';
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const uncategorized = '__uncategorized__';
 
-const preferencesKey = 'axiom_library_preferences';
+const preferencesKey = (globalThis.axiomScope || '') + 'axiom_library_preferences';
 
 export function renderResources(container, view = {}) {
   let saved;

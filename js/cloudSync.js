@@ -3,9 +3,9 @@ import { showReview, backupStore } from './syncReview.js';
 import { db } from './db.js';
 import { cloudConfigured, getCloudClients } from './cloudClient.js';
 
-const META_KEY = 'axiom-cloud-sync-v1';
-const LOCAL_KEY = 'axiom_studia_database_v16';
-const BASE_KEY = 'axiom-cloud-base-v1';
+const META_KEY = (globalThis.axiomScope || '') + 'axiom-cloud-sync-v1';
+const LOCAL_KEY = (globalThis.axiomScope || '') + 'axiom_studia_database_v16';
+const BASE_KEY = (globalThis.axiomScope || '') + 'axiom-cloud-base-v1';
 function workspaceJSON(value) {
   // Postgres JSONB reorders object keys; equality must ignore that ordering.
   return JSON.stringify(value, (_, item) => item && typeof item === 'object' && !Array.isArray(item)
@@ -19,6 +19,8 @@ export class CloudSync {
   constructor(database = db, storage = localStorage, clientFactory = getCloudClients) {
     this.db = database;
     this.storage = storage;
+    // Account baselines must not crowd guest edits out of localStorage.
+    this.baseStorage = globalThis.axiomAccount ? sessionStorage : storage;
     this.clientFactory = clientFactory;
     this.listeners = new Set();
     this.hydration = 0;
@@ -54,17 +56,17 @@ export class CloudSync {
   rememberBase(payload, revision) {
     this.base = { uid: this.meta.uid, revision, payload: JSON.parse(workspaceJSON(payload)) };
     try {
-      const previous = this.storage.getItem(BASE_KEY);
+      const previous = this.baseStorage.getItem(BASE_KEY);
       const old = JSON.parse(previous);
       if (old && old.uid === this.meta.uid && old.revision !== revision)
-        this.storage.setItem(BASE_KEY + '-previous', previous);
+        this.baseStorage.setItem(BASE_KEY + '-previous', previous);
     } catch { /* Prioritize the current checkpoint when storage is limited. */ }
-    try { this.storage.setItem(BASE_KEY, JSON.stringify(this.base)); } catch { /* In-memory merging remains available. */ }
+    try { this.baseStorage.setItem(BASE_KEY, JSON.stringify(this.base)); } catch { /* In-memory merging remains available. */ }
   }
   loadBase() {
     for (const key of [null, BASE_KEY, BASE_KEY + '-previous']) {
       try {
-        const base = key ? JSON.parse(this.storage.getItem(key)) : this.base;
+        const base = key ? JSON.parse(this.baseStorage.getItem(key)) : this.base;
         if (base?.payload && base.uid === this.meta.uid && base.revision === this.meta.revision) return base.payload;
       } catch { /* Try the next checkpoint. */ }
     }
@@ -93,7 +95,7 @@ export class CloudSync {
     this.validateReview(reviewed, snapshot);
     const { base, remote } = reviewed;
     const { value } = mergeWorkspaces(base, this.db.data, remote.payload, prefer);
-    const key = 'axiom-cloud-recovery-' + Date.now() + '-' + crypto.randomUUID();
+    const key = (globalThis.axiomScope || '') + 'axiom-cloud-recovery-' + Date.now() + '-' + crypto.randomUUID();
     const copy = this.recoveryCopy();
     const encoded = JSON.stringify(copy);
     try {
@@ -177,6 +179,16 @@ export class CloudSync {
     const { data, error } = await client.auth.getSession();
     if (error) throw error;
     let session = data.session;
+    if (globalThis.axiomAccount) {
+      const uid = globalThis.axiomAccount.id;
+      if (session?.user?.is_anonymous !== false || session.user.id !== uid ||
+          (this.meta.uid && this.meta.uid !== uid)) {
+        throw new Error('Sign in to the same account again. Your edits remain in this browser.');
+      }
+      this.meta.uid = uid;
+      this.writeMeta();
+      return uid;
+    }
     const durable = this.readMeta();
     if (!this.meta.uid && durable.uid) this.meta.uid = durable.uid;
     if (!session) {
@@ -216,7 +228,8 @@ export class CloudSync {
     const { visitor } = await this.clientFactory();
     const uid = await this.identity(visitor);
     const beforeRead = workspaceJSON(this.db.data);
-    const { data: remote, error } = await visitor.from('workspaces').select('payload, revision').eq('user_id', uid).maybeSingle();
+    const table = globalThis.axiomAccount ? 'account_workspaces' : 'workspaces';
+    const { data: remote, error } = await visitor.from(table).select('payload, revision').eq('user_id', uid).maybeSingle();
     if (error) throw error;
     // A request may commit but lose its response while more edits are queued.
     // Recognize its exact payload and advance the base without losing those edits.
@@ -269,7 +282,7 @@ export class CloudSync {
       } else {
         this.meta.upload = { revision: expected, hash: await fingerprint(snapshot) };
         this.writeMeta();
-        const result = await visitor.rpc('save_workspace', { document: JSON.parse(snapshot), expected_revision: expected });
+        const result = await visitor.rpc(globalThis.axiomAccount ? 'save_account_workspace' : 'save_workspace', { document: JSON.parse(snapshot), expected_revision: expected });
         if (result.error) throw result.error;
         this.meta.revision = Number(result.data);
         this.rememberBase(JSON.parse(snapshot), this.meta.revision);
@@ -281,8 +294,10 @@ export class CloudSync {
       if (this.meta.pending) { this.again = true; return; }
     }
     // Heartbeats are server-throttled and contain no browsing history.
-    const activity = await visitor.rpc('touch_visitor');
-    if (activity.error) throw activity.error;
+    if (!globalThis.axiomAccount) {
+      const activity = await visitor.rpc('touch_visitor');
+      if (activity.error) throw activity.error;
+    }
     this.conflict = null;
     this.checkpoint();
     this.setStatus('saved');

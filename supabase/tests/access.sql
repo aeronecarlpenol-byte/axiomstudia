@@ -51,15 +51,22 @@ select pg_temp.check_true((select count(*)=0 from public.workspaces),'Other visi
 select public.save_workspace('{"subjects":[{"id":"b"}],"tasks":[],"userProfile":{"name":"Renamed label","section":"ECE 2A","major":"BS ECE"}}',0);
 select pg_temp.check_true((select count(*)=1 from public.workspaces),'Only own row is visible despite same display name');
 select pg_temp.check_true((select payload->'subjects'->0->>'id'='b' from public.workspaces),'Own payload returned');
+select pg_temp.denied($q$select public.save_account_workspace('{"subjects":[],"tasks":[]}',0)$q$);
 select pg_temp.denied('select public.admin_overview()');
 
 select set_config('request.jwt.claims','{"sub":"a7100000-0000-4000-8000-000000000004","role":"authenticated","is_anonymous":false,"session_id":"a7200000-0000-4000-8000-000000000004","user_metadata":{"admin":true}}',true);
 select pg_temp.denied('select public.admin_overview()');
 select pg_temp.check_true(not public.is_axiom_admin(),'Other verified account denied even with spoofed metadata');
+select pg_temp.check_true(public.save_account_workspace('{"subjects":[],"tasks":[]}',0)=1,'Account insert');
+select pg_temp.check_true(public.save_account_workspace('{"subjects":[],"tasks":[]}',1)=2,'Account update');
+select pg_temp.conflict($q$select public.save_account_workspace('{"subjects":[],"tasks":[]}',1)$q$);
+select pg_temp.denied('delete from public.account_workspaces');
+select pg_temp.check_true((select count(*)=1 from public.account_workspaces),'Account reads its own row');
 select pg_temp.denied($q$select public.save_workspace('{"subjects":[],"tasks":[]}',0)$q$);
 
 select set_config('request.jwt.claims','{"sub":"a7100000-0000-4000-8000-000000000003","role":"authenticated","is_anonymous":false,"session_id":"a7200000-0000-4000-8000-000000000003"}',true);
 select pg_temp.check_true(public.is_axiom_admin(),'Verified owner accepted');
+select pg_temp.check_true((select count(*)=0 from public.account_workspaces),'No access to another account');
 select pg_temp.check_true(jsonb_array_length(public.admin_overview()->'visitors')>=2,'Owner can see visitors');
 select pg_temp.check_true((select count(*)=0 from public.workspaces),'Owner session cannot read private workspace payloads');
 

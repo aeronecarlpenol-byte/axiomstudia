@@ -4,6 +4,7 @@
  */
 
 import { db } from '../db.js';
+import { leaveWorkspace } from '../leaveWorkspace.js';
 import { listBackups, backupStore } from '../syncReview.js';
 import { clearStoredPdfs } from '../pdfStorage.js';
 import { studentFields, validateStudentDetails, saveStudentDetails } from '../studentProfile.js';
@@ -23,6 +24,12 @@ export function renderSettings(container) {
       </div>
 
       <div style="display: flex; flex-direction: column; gap: var(--space-6); max-width: 800px;">
+        <section class="card">
+          <h3 class="card-title">Account</h3>
+          <p id="account-label"></p>
+          <button type="button" class="btn btn-secondary" id="leave-workspace"></button>
+          <p role="status" id="account-status"></p>
+        </section>
         <!-- Academic Profile -->
         <div class="card">
           <div class="card-header">
@@ -95,8 +102,17 @@ export function renderSettings(container) {
       </div>
     `;
 
+    const account = globalThis.axiomAccount;
+    container.querySelector('#account-label').textContent = account ? account.email : 'Guest workspace on this browser';
+    const leave = container.querySelector('#leave-workspace');
+    leave.textContent = account ? 'Sign out' : 'Sign in or create account';
+    leave.onclick = () => leaveWorkspace(leave, container.querySelector('#account-status'));
     listBackups(container.querySelector('#sync-backups'), db.cloudState?.uid);
     const clearButton = container.querySelector('#workspace-clear-data');
+    if (account) {
+      clearButton.previousElementSibling.textContent = 'Signing out keeps your workspace and local PDF files on this device. Use a trusted browser.';
+      clearButton.remove();
+    }
     const clearStatus = container.querySelector('#workspace-clear-status');
     clearButton.addEventListener('click', async () => {
       if (!window.confirm('Permanently clear the local workspace and uploaded PDFs from this browser and start over?')) return;

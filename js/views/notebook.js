@@ -27,7 +27,7 @@ export function mountNotebook(container, currentSubject) {
   restore.className = 'btn btn-ghost btn-sm';
   restore.textContent = 'Restore previous save';
   container.querySelector('.note-head .desk-menu>div').append(restore);
-  const recoveryKey = (id) => 'axiom-note-backup-' + id;
+  const recoveryKey = (id) => (globalThis.axiomScope || '') + 'axiom-note-backup-' + id;
   function backup() {
     try {
       return JSON.parse(sessionStorage.getItem(recoveryKey(documentTopic()?.id)));

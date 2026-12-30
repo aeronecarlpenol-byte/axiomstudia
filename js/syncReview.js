@@ -10,7 +10,7 @@ function download(data, name) {
 
 export async function backupStore(method, ...args) {
   const db = await new Promise((resolve, reject) => {
-    const request = indexedDB.open('axiom_sync_recovery', 1);
+    const request = indexedDB.open((globalThis.axiomScope || '') + 'axiom_sync_recovery', 1);
     request.onupgradeneeded = () => request.result.createObjectStore('copies');
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
@@ -35,7 +35,7 @@ export async function listBackups(container, uid) {
     button.onclick = () => download(copy, key);
     container.append(button);
   }
-  for (const key of Object.keys(localStorage).filter(k => k.startsWith('axiom-cloud-recovery-')).sort().reverse()) {
+  for (const key of Object.keys(localStorage).filter(k => k.startsWith((globalThis.axiomScope || '') + 'axiom-cloud-recovery-')).sort().reverse()) {
     try { append(JSON.parse(localStorage.getItem(key)), key); } catch { continue; }
   }
   try {

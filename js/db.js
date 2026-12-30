@@ -6,7 +6,7 @@ import { migrateTaskSchedules, validDateKey } from './taskSchedule.js';
  * Durable local recovery copy; cloud sync is handled separately.
  */
 
-const STORAGE_KEY = 'axiom_studia_database_v16';
+const STORAGE_KEY = (globalThis.axiomScope || '') + 'axiom_studia_database_v16';
 const REMOVED_FEATURE_KEYS = ['formulas', 'textbooks', 'inboxItems', 'habits', 'stoicQuotes', 'motivationReminders'];
 const DEFAULT_GRADING_SYSTEM = {
   minimum: 1, maximum: 10, passing: 5, direction: 'higher',
@@ -23,6 +23,7 @@ function cleanWorkspace(data) {
 }
 
 function removeLegacyStudentIds() {
+  if (globalThis.axiomScope) return;
   for (let index = 0; index < (localStorage.length || 0); index++) {
     const key = localStorage.key(index);
     if (key === STORAGE_KEY || !/^axiom_studia_database_v\d+$/.test(key || '')) continue;
@@ -92,7 +93,7 @@ class Database {
       // Prefer the current workspace; older versions remain untouched and are
       // copied forward only when this browser has no current-version record.
       let stored = localStorage.getItem(STORAGE_KEY);
-      if (!stored) {
+      if (!stored && !globalThis.axiomScope) {
         const legacyKeys = Array.from({ length: localStorage.length || 0 }, (_, index) => localStorage.key(index))
           .filter(key => /^axiom_studia_database_v\d+$/.test(key || '') && key !== STORAGE_KEY)
           .sort((a, b) => Number(b.match(/\d+$/)[0]) - Number(a.match(/\d+$/)[0]));
@@ -117,7 +118,7 @@ class Database {
           const migratedTaskSchedules = migrateTaskSchedules(parsed);
           fillMissingFields(parsed);
           for (const [field, key] of Object.entries({ studyActivity: 'axiom_study_activity', pdfProgress: 'axiom_pdf_progress', pdfBookmarks: 'axiom_pdf_bookmarks' })) {
-            if (parsed[field] === undefined) {
+            if (!globalThis.axiomScope && parsed[field] === undefined) {
               try { parsed[field] = JSON.parse(localStorage.getItem(key) || 'null'); } catch {}
             }
           }
