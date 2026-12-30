@@ -1,5 +1,5 @@
 import { mergeWorkspaces } from './workspaceMerge.js';
-import { showReview } from './syncReview.js';
+import { showReview, backupStore } from './syncReview.js';
 import { db } from './db.js';
 import { cloudConfigured, getCloudClients } from './cloudClient.js';
 
@@ -74,13 +74,12 @@ export class CloudSync {
     return { uid: this.meta.uid, local: this.db.data, remote: this.conflict.remote,
       base: this.conflict.base, revision: this.meta.revision, savedAt: new Date().toISOString() };
   }
-  async resolveConflict(prefer, reviewed = this.conflict, snapshot = JSON.stringify(this.db.data)) {
+  validateReview(reviewed, snapshot) {
     if (!reviewed || !this.conflict || this.running || snapshot !== JSON.stringify(this.db.data)
       || reviewed.remote.revision !== this.conflict.remote.revision
       || workspaceJSON(reviewed.remote.payload) !== workspaceJSON(this.conflict.remote.payload)
       || workspaceJSON(reviewed.base) !== workspaceJSON(this.conflict.base))
       throw new Error('The workspace changed. Close and reopen Review changes.');
-    const { base, remote } = reviewed;
     const stored = JSON.parse(this.storage.getItem(LOCAL_KEY));
     if (stored) {
       if (stored.__axiomCloud?.uid && stored.__axiomCloud.uid !== this.meta.uid)
@@ -89,13 +88,22 @@ export class CloudSync {
       if (workspaceJSON(stored) !== workspaceJSON(this.db.data))
         throw new Error('Another tab has different edits. Download both versions and check that tab first.');
     }
+  }
+  async resolveConflict(prefer, reviewed = this.conflict, snapshot = JSON.stringify(this.db.data)) {
+    this.validateReview(reviewed, snapshot);
+    const { base, remote } = reviewed;
     const { value } = mergeWorkspaces(base, this.db.data, remote.payload, prefer);
     const key = 'axiom-cloud-recovery-' + Date.now() + '-' + crypto.randomUUID();
+    const copy = this.recoveryCopy();
+    const encoded = JSON.stringify(copy);
     try {
-      this.storage.setItem(key, JSON.stringify(this.recoveryCopy()));
+      if (encoded.length > 250000 && globalThis.indexedDB) {
+        await backupStore('add', JSON.parse(encoded), key);
+      } else this.storage.setItem(key, encoded);
     } catch {
       throw new Error('Backup failed. Download both versions and free browser storage before applying changes.');
     }
+    this.validateReview(reviewed, snapshot);
     const prior = { data: this.db.data, meta: this.meta, state: this.db.cloudState };
     this.meta = { ...this.meta, revision: remote.revision };
     try {

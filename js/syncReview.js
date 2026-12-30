@@ -8,18 +8,39 @@ function download(data, name) {
   setTimeout(() => URL.revokeObjectURL(link.href), 30000);
 }
 
-export function listBackups(container, uid) {
+export async function backupStore(method, ...args) {
+  const db = await new Promise((resolve, reject) => {
+    const request = indexedDB.open('axiom_sync_recovery', 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('copies');
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction('copies', method === 'getAll' ? 'readonly' : 'readwrite');
+      const request = tx.objectStore('copies')[method](...args);
+      tx.oncomplete = () => resolve(request.result);
+      tx.onabort = () => reject(tx.error);
+    });
+  } finally { db.close(); }
+}
+
+export async function listBackups(container, uid) {
   if (!uid) return;
-  for (const key of Object.keys(localStorage).filter(k => k.startsWith('axiom-cloud-recovery-')).sort().reverse()) {
-    let copy;
-    try { copy = JSON.parse(localStorage.getItem(key)); } catch { continue; }
-    if (copy?.uid !== uid) continue;
+  function append(copy, key) {
+    if (copy?.uid !== uid) return;
     const button = document.createElement('button');
     button.className = 'btn btn-secondary';
     button.textContent = 'Download sync backup · ' + new Date(copy.savedAt).toLocaleString();
     button.onclick = () => download(copy, key);
     container.append(button);
   }
+  for (const key of Object.keys(localStorage).filter(k => k.startsWith('axiom-cloud-recovery-')).sort().reverse()) {
+    try { append(JSON.parse(localStorage.getItem(key)), key); } catch { continue; }
+  }
+  try {
+    for (const copy of (await backupStore('getAll')).reverse()) append(copy, 'axiom-sync-' + Date.parse(copy.savedAt));
+  } catch { container.append('Large sync backups unavailable in this browser.'); }
 }
 
 export function showReview(sync) {
@@ -38,6 +59,7 @@ export function showReview(sync) {
       <p data-detail></p>
       <p data-times></p>
       <button class="btn btn-secondary" data-download>Download both versions</button>
+      <button class="btn btn-secondary" data-fill>Keep unique items and prefer browser for overlaps</button>
       <div data-rows></div>
       <p>Applying saves both originals in this browser under Settings → Workspace Data. Downloads include personal workspace data. Uploaded PDF files are separate.</p>
     </div>
@@ -60,7 +82,8 @@ export function showReview(sync) {
     find('[role=status]').textContent = remaining + ' of ' + choices.length + ' left';
     find('[data-apply]').disabled = remaining > 0;
   };
-  changes.forEach(({ path, local, remote }, i) => {
+  const defaults = [];
+  changes.forEach(({ path, local, remote, canCombine }, i) => {
     const row = document.createElement('fieldset');
     const legend = document.createElement('legend');
     legend.textContent = path.join(' › ') || 'Workspace';
@@ -70,14 +93,25 @@ export function showReview(sync) {
       const input = document.createElement('input');
       input.type = 'radio';
       input.name = 'difference-' + i;
+      if (side === (local === undefined ? 'remote' : 'local')) defaults.push(input);
       input.onchange = () => { choices[i] = side; update(); };
       const preview = document.createElement('pre');
       preview.textContent = value === undefined ? 'Absent · choosing this removes the item' : JSON.stringify(value, null, 2);
       label.append(input, side === 'local' ? ' Browser' : ' Cloud', preview);
       row.append(label);
     }
+    if (canCombine) {
+      const label = document.createElement('label');
+      const input = document.createElement('input');
+      input.type = 'radio';
+      input.name = 'difference-' + i;
+      input.onchange = () => { choices[i] = 'both'; update(); };
+      label.append(input, ' Keep both notes (browser first)');
+      row.append(label);
+    }
     find('[data-rows]').append(row);
   });
+  find('[data-fill]').onclick = () => defaults.forEach(input => input.click());
   update();
   find('[data-cancel]').onclick = () => dialog.close();
   dialog.addEventListener('close', () => dialog.remove());

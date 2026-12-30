@@ -4,7 +4,7 @@
  */
 
 import { db } from '../db.js';
-import { listBackups } from '../syncReview.js';
+import { listBackups, backupStore } from '../syncReview.js';
 import { clearStoredPdfs } from '../pdfStorage.js';
 import { studentFields, validateStudentDetails, saveStudentDetails } from '../studentProfile.js';
 
@@ -103,6 +103,7 @@ export function renderSettings(container) {
       clearButton.disabled = true;
       clearStatus.textContent = 'Clearing workspace data…';
       try {
+        if (window.indexedDB) await backupStore('clear');
         await clearStoredPdfs();
         for (const storage of [sessionStorage, localStorage]) {
           const appKeys = Array.from({ length: storage.length }, (_, index) => storage.key(index))

@@ -36,8 +36,11 @@ export function mergeWorkspaces(base, local, remote, prefer = 'local') {
       return result;
     }
     const index = changes.length;
-    changes.push({ path, local: left === missing ? undefined : left, remote: right === missing ? undefined : right });
+    const canCombine = path.length === 3 && path[0] === 'topics' && path[2] === 'content'
+      && typeof left === 'string' && typeof right === 'string';
+    changes.push({ path, canCombine, local: left === missing ? undefined : left, remote: right === missing ? undefined : right });
     const choice = Array.isArray(prefer) ? prefer[index] : prefer;
+    if (choice === 'both' && canCombine) return left + '<hr><h2>Cloud copy</h2>' + right;
     if (!['local', 'remote'].includes(choice)) throw new Error('Choose a version for each difference.');
     return choice === 'remote' ? right : left;
   };
