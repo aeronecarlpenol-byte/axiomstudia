@@ -48,7 +48,7 @@ export function mountDesk(container, ctx) {
 
   bar.innerHTML =
     icon('Back') + icon('Navigation') +
-    '<span class="desk-title"></span><button class="tool" id="desk-time" title="Timer settings"></button>' +
+    '<span class="desk-title"></span><div class="desk-timer" role="group" aria-label="Study timer"><button class="tool" id="desk-time" title="Timer settings"></button></div>' +
     icon('Notes') +
     icon('Focus') +
     icon('Options');
