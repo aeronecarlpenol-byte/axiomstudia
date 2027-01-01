@@ -44,7 +44,13 @@ export class CloudSync {
       if (this.applying) return;
       this.meta.pending = true;
       try { this.writeMeta(); } catch { this.setStatus('retry', 'Browser storage is full. Keep this tab open and retry.'); }
-      this.setStatus(this.db.lastSaveError ? 'retry' : (cloudConfigured() ? 'saving' : 'setup'));
+      // Timer checkpoints stay durable locally without restarting a failed upload every second.
+      if (cloudConfigured() && globalThis.navigator?.onLine === false) {
+        if (!['retry', 'conflict'].includes(this.status)) this.setStatus('retry');
+        return;
+      }
+      if (this.retryTimer != null) return;
+      if (this.status !== 'retry') this.setStatus(this.db.lastSaveError ? 'retry' : (cloudConfigured() ? 'saving' : 'setup'));
       clearTimeout(this.timer);
       this.timer = setTimeout(() => this.retry(), 650);
     });
@@ -206,11 +212,20 @@ export class CloudSync {
   }
   async retry() {
     if (!cloudConfigured()) { this.setStatus('setup'); return; }
+    clearTimeout(this.timer);
+    clearTimeout(this.retryTimer);
+    this.retryTimer = null;
+    if (globalThis.navigator?.onLine === false) {
+      if (!['retry', 'conflict'].includes(this.status)) this.setStatus('retry');
+      return;
+    }
     if (this.running) { this.again = true; return this.running; }
     const run = () => this.sync();
     this.running = (globalThis.navigator?.locks
       ? navigator.locks.request('axiom-cloud-workspace', run) : run())
       .catch(error => {
+        this.again = false;
+        clearTimeout(this.timer);
         this.setStatus('retry', error.message || 'Connection failed. Your changes are waiting in this browser.');
         clearTimeout(this.retryTimer);
         this.retryTimer = setTimeout(() => this.retry(), 30000);
@@ -222,7 +237,7 @@ export class CloudSync {
   }
   async sync() {
     this.adoptSavedWorkspace();
-    this.setStatus('saving');
+    if (this.status !== 'retry') this.setStatus('saving');
     // Keep this tab's base revision. Adopting another tab's newer revision would
     // allow a stale local snapshot to overwrite that tab's changes.
     const { visitor } = await this.clientFactory();

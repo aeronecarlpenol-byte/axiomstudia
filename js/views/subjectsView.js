@@ -849,8 +849,15 @@ export function renderSubjects(container) {
         timer.pause();
         updateFocusDisplay();
       } else {
-        if (timer.state === 'paused' && timer.selectedSubjectId !== currentSubject.id) {
-          window.showToast?.('Resume this session from its original subject, or finish it before starting another.');
+        if (timer.state === 'paused') {
+          // Resume the saved countdown without applying the open workspace's settings.
+          timer.start();
+          updateFocusDisplay();
+          if (timer.selectedSubjectId !== currentSubject.id) {
+            const original = db.getSubjectById(timer.selectedSubjectId);
+            const label = original?.name || original?.code || (timer.selectedSubjectId ? 'the original subject' : 'General Workspace');
+            window.showToast?.(`Resumed timer for ${escapeHtml(label)}.`);
+          }
           return;
         }
         if (container.querySelector('#ws-panel-timer').hidden) durationPicker.sync();

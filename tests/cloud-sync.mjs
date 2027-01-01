@@ -73,6 +73,8 @@ loseResponse = true;
 await syncA.retry();
 assert.equal(syncA.status, 'retry');
 assert.equal(remote.size, 1);
+dbA.save();
+assert.equal(syncA.status, 'retry', 'local saves respect the retry delay');
 await syncA.retry();
 assert.equal(syncA.status, 'saved');
 assert.equal(remote.get(authA.session.user.id).revision, 1, 'Lost response retry must not create another migration');
@@ -237,3 +239,32 @@ assert.deepEqual(pending.data, left);
 assert.equal(resumed.meta.revision, 4);
 assert.ok(resumed.conflict);
 console.log('Baseline recovery, mixed choices, stale review and backup failure safeguards passed.');
+
+{
+  const storage = store();
+  const local = workspace(storage, clone(seed));
+  const auth = {};
+  let requests = 0;
+  const sync = new CloudSync(local, storage, async () => {
+    requests++;
+    return { visitor: client(auth) };
+  });
+  context.navigator = { onLine: false };
+  const states = [];
+  sync.subscribe(s => states.push(s.status));
+  states.length = 0;
+  for (let seconds = 1; seconds <= 5; seconds++) {
+    local.data.focusSessions = [{ durationSeconds: seconds }];
+    local.save();
+    await sync.retry();
+  }
+  assert.deepEqual(states, ['retry'], 'offline timer ticks leave the banner steady');
+  assert.equal(requests, 0);
+  assert.equal(JSON.parse(storage.getItem('axiom_studia_database_v16')).focusSessions[0].durationSeconds, 5);
+  context.navigator.onLine = true;
+  await sync.retry();
+  assert.equal(requests, 1);
+  assert.equal(sync.status, 'saved');
+  assert.equal(remote.get(auth.session.user.id).payload.focusSessions[0].durationSeconds, 5);
+  delete context.navigator;
+}
