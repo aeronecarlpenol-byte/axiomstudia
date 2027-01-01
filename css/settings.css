@@ -8,7 +8,7 @@
 }
 .preferences { max-width: 1160px; margin-inline: auto; }
 .preferences-banner { padding: 4px 0 0; }
-.preferences-banner small::before, .pref-contact h3::before {
+.pref-contact h3::before {
   content: "";
   display: inline-block;
   width: 7px;
@@ -18,8 +18,7 @@
   box-shadow: 0 0 12px #169dff99;
   margin-right: 8px;
 }
-.preferences-banner small { color: var(--setting-accent); }
-.preferences-banner .tasks-toolbar { margin: 8px 0 0; padding: 0; }
+.preferences-banner .tasks-toolbar { margin: 0; padding: 0; }
 .preferences-grid, .pref-side { display: grid; gap: 18px; align-items: start; }
 .preferences-grid { grid-template-columns: minmax(0, 1.45fr) minmax(312px, 1fr); margin-top: 18px; }
 .pref-card {
@@ -95,8 +94,6 @@
   .preferences-grid { grid-template-columns: minmax(0,1fr); }
 }
 @media(max-width: 640px) {
-  .preferences-banner small { display: none; }
-  .preferences-banner .tasks-toolbar { margin: 0; }
   .preferences-grid,.pref-side { gap: 12px; }
   .preferences #profile-form .btn { width: 100%; }
 }

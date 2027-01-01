@@ -29,7 +29,6 @@ export function renderSettings(container) {
     container.innerHTML = `
       <div class="preferences">
         <header class="preferences-banner">
-          <small>AXIOM STUDIA &nbsp; / &nbsp; WORKSPACE</small>
           <div class="tasks-toolbar"><h2>Settings</h2></div>
         </header>
         <div class="preferences-grid">
