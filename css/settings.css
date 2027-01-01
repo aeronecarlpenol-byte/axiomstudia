@@ -105,45 +105,50 @@
 }
 #ws-panel-timer .ws-duration-number { color: #afc4db; }
 .pref-contact {
-  container-type: inline-size;
+  margin-top: 18px;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: clamp(24px, 5vw, 72px);
-  overflow: hidden;
-  padding: 0 24px;
-  margin-top: 18px;
+  min-height: 202px;
+  padding: 24px 6%;
   background:
-    radial-gradient(ellipse 32% 140% at 73% 65%, #044ddd55, transparent),
+    radial-gradient(ellipse 44% 135% at 92% 68%,#044ddd80,transparent),
     linear-gradient(#91efff08 1px, transparent 1px) 0 0 / 34px 34px,
     linear-gradient(90deg,#91efff08 1px,transparent 1px) 0 0 / 34px 34px,#010204;
 }
-.contact-body { padding-block: 24px; }
+.contact-body { border-left: 1px solid #1a5b84; padding: 8px 0 8px 22px; }
 .pref-contact h3::before { margin: 0; }
-.contact-sticker { width: 164px; flex: none; align-self: end; pointer-events: none; }
-.pref-links { display: flex; align-items: center; gap: 20px; }
+.contact-sticker {
+  position: absolute;
+  height: 98%;
+  right: 0;
+  bottom: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.pref-links { display: grid; grid-template-columns: auto auto; gap: 12px 22px; }
 .pref-links .btn { background: none; border: 0; padding: 0; gap: 7px; color: var(--setting-muted); }
 .pref-links .btn:hover { color: var(--setting-accent); }
 .pref-links .btn:first-child {
-  padding: 12px 20px;
+  grid-column: 1 / -1;
+  width: 100%;
+  padding: 12px;
   color: #010204;
-  border-radius: 6px;
+  border-radius: 5px;
   background: linear-gradient(105deg, #91efff, #58baff);
 }
-@container (max-width: 650px) {
-  .pref-links { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; }
-  .pref-links .btn:first-child { grid-column: 1 / -1; width: 100%; }
-  .contact-sticker { width: min(36cqw, 160px); align-self: center; }
-}
-@container (max-width: 385px) {
-  .contact-sticker { position: absolute; top: 3px; right: 6px; width: 77px; }
-  .contact-body { width: 100%; padding-block: 16px; }
-  .pref-contact .card-title { min-height: 48px; padding-right: 70px; }
-  .pref-links .btn { min-height: 40px; }
-}
 @media (max-width: 640px) {
-  .pref-contact { position: relative; padding-inline: 16px; margin-top: 12px; }
+  .pref-contact { padding: 16px; margin-top: 12px; }
   .preferences { padding-bottom: 64px; }
+  .contact-body { padding-left: 12px; }
+  .contact-sticker { height: 100px; right: 0; bottom: auto; top: 0; }
+  .pref-contact .card-title { margin: 15px 0 54px; }
+}
+@media (max-width: 365px) {
+  .contact-sticker { height: 82px; }
+  .pref-links { gap: 10px; }
 }
 @media (min-width: 1041px) {
   .pref-contact { margin-top: 0; }
