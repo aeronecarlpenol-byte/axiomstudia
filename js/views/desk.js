@@ -308,8 +308,12 @@ export function mountDesk(container, ctx) {
   refresh();
   taskSelect.onchange = () => timer.setContext(subject.id, null, taskSelect.value);
   const presets = document.createElement('div');
+  presets.className = 'timer-presets';
+  presets.setAttribute('role', 'group');
+  presets.setAttribute('aria-label', 'Study duration presets');
+  const durations = [25, 45, 60];
   presets.append(
-    ...[25, 45, 60].map((m) =>
+    ...durations.map((m) =>
       action(m + ' min', () => {
         if (timer.state === 'idle') {
           timer.setDuration(m);
@@ -400,7 +404,11 @@ export function mountDesk(container, ctx) {
       : timer.formatTime(true).replace(/^00:(?=\d\d:)/, '');
     $('#desk-time').setAttribute('aria-label', 'Timer settings, ' + $('#desk-countdown').textContent);
     taskSelect.disabled = timer.state !== 'idle';
-    for (const b of presets.children) b.disabled = taskSelect.disabled;
+    durations.forEach((minutes, index) => {
+      const button = presets.children[index];
+      button.disabled = taskSelect.disabled;
+      button.setAttribute('aria-pressed', String(timer.selectedDurationSeconds === minutes * 60));
+    });
   }
   setupLibrary();
   setupNotes();

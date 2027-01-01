@@ -3,6 +3,7 @@
  * Academic profile and preferences.
  */
 
+import { contactArtwork } from './contactArtwork.js';
 import { db } from '../db.js';
 import { leaveWorkspace } from '../leaveWorkspace.js';
 import { listBackups, backupStore } from '../syncReview.js';
@@ -11,31 +12,29 @@ import { studentFields, validateStudentDetails, saveStudentDetails } from '../st
 
 const escapeSetting = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":"&#39;" })[char]);
 
+const symbols = {
+  profile: 'M2 8l10-5 10 5-10 5zM6 10v6q6 5 12 0v-6M22 8v8',
+  account: 'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21a8 7 0 0 1 16 0',
+  data: 'M4 6a8 3 0 1 0 16 0 8 3 0 1 0-16 0v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0'
+};
+function settingIcon(key) {
+  return `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${symbols[key]}"/></svg>`;
+}
+
 export function renderSettings(container) {
   function render() {
     const profile = db.getUserProfile() || {};
     const period = db.getAcademicPeriod();
 
     container.innerHTML = `
-      <div class="tasks-toolbar">
-        <div>
-          <h2>Settings</h2>
-        </div>
-      </div>
-
-      <div style="display: flex; flex-direction: column; gap: var(--space-6); max-width: 800px;">
-        <section class="card">
-          <h3 class="card-title">Account</h3>
-          <p id="account-label"></p>
-          <button type="button" class="btn btn-secondary" id="leave-workspace"></button>
-          <p role="status" id="account-status"></p>
-        </section>
-        <!-- Academic Profile -->
-        <div class="card">
-          <div class="card-header">
-            <div class="card-title">Student profile</div>
-          </div>
-
+      <div class="preferences">
+        <header class="preferences-banner">
+          <small>AXIOM STUDIA &nbsp; / &nbsp; WORKSPACE</small>
+          <div class="tasks-toolbar"><h2>Settings</h2></div>
+        </header>
+        <div class="preferences-grid">
+        <section class="pref-card profile-card">
+          <h3 class="card-title">${settingIcon('profile')}Student profile</h3>
           <form id="profile-form">
             ${studentFields.map(({ key, label, placeholder, autocomplete }) => `
               <div class="form-group">
@@ -68,36 +67,44 @@ export function renderSettings(container) {
               </div>
             </fieldset>
 
-            <button type="submit" class="btn btn-primary" style="margin-top: var(--space-2);">
+            <button type="submit" class="btn btn-primary">
               Save Profile Changes
             </button>
             <p class="profile-save-status" role="status" aria-live="polite"></p>
           </form>
+        </section>
+        <div class="pref-side">
+        <section class="pref-card">
+          <h3 class="card-title">${settingIcon('account')}Account</h3>
+          <p id="account-label"></p>
+          <button type="button" class="btn btn-secondary" id="leave-workspace"></button>
+          <p role="status" id="account-status"></p>
+        </section>
+        <section class="pref-card" aria-labelledby="workspace-data-title">
+          <h3 class="card-title" id="workspace-data-title">${settingIcon('data')}Workspace Data</h3>
+          <div id="sync-backups"></div>
+          <p>Clearing this browser removes the workspace, local sync backups and uploaded PDFs. The anonymous online backup remains stored and will no longer be accessible from the new workspace.</p>
+          <button type="button" class="btn btn-secondary" id="workspace-clear-data">Clear Workspace Data</button>
+          <p id="workspace-clear-status" role="status"></p>
+        </section>
         </div>
-        <section class="card" aria-labelledby="feedback-title">
-          <div class="card-header">
-            <h3 class="card-title" id="feedback-title">Feedback</h3>
-          </div>
-          <div style="display: flex; flex-wrap: wrap; gap: var(--space-2);">
-            <a class="btn btn-primary" href="mailto:aeronecarlpenol@gmail.com?subject=Axiom%20Studia%20Feedback">
+        </div>
+        <section class="pref-card pref-contact" aria-labelledby="feedback-title">
+          <div class="contact-body">
+          <h3 class="card-title" id="feedback-title">Feedback</h3>
+          <div class="pref-links">
+            <a class="btn btn-secondary" href="mailto:aeronecarlpenol@gmail.com?subject=Axiom%20Studia%20Feedback">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <rect x="3" y="5" width="18" height="14" rx="2"/>
                 <path d="m4 7 8 6 8-6"/>
               </svg>
               Send Feedback
             </a>
-            <a class="btn btn-secondary" href="https://www.facebook.com/aerone.carl1/" target="_blank" rel="noopener noreferrer">Facebook</a>
-            <a class="btn btn-secondary" href="https://www.instagram.com/aerone_carl/" target="_blank" rel="noopener noreferrer">Instagram</a>
+            <a class="btn btn-secondary" href="https://www.facebook.com/aerone.carl1/" target="_blank" rel="noopener noreferrer"><img src="assets/contact/facebook.svg" alt="" width="16" height="16">Facebook</a>
+            <a class="btn btn-secondary" href="https://www.instagram.com/aerone_carl/" target="_blank" rel="noopener noreferrer"><img src="assets/contact/instagram.svg" alt="" width="16" height="16">Instagram</a>
           </div>
-        </section>
-        <section class="card" aria-labelledby="workspace-data-title">
-          <div class="card-header">
-            <h3 class="card-title" id="workspace-data-title">Workspace Data</h3>
           </div>
-          <div id="sync-backups"></div>
-          <p>Clearing this browser removes the workspace, local sync backups and uploaded PDFs. The anonymous online backup remains stored and will no longer be accessible from the new workspace.</p>
-          <button type="button" class="btn btn-secondary" id="workspace-clear-data">Clear Workspace Data</button>
-          <p id="workspace-clear-status" role="status"></p>
+          ${contactArtwork}
         </section>
       </div>
     `;
