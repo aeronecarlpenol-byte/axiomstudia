@@ -6,13 +6,21 @@ const icons = {
   Resources: 'M3 6V4h6l3 3h9v13H3V6Z',
   Tasks: 'M5 4h14v16H5z M8 9l2 2 5-5 M9 16h6',
   Focus: 'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5',
-  Options: 'M5 12h.2M12 12h.2M19 12h.2',
+  Options: 'M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+  Settings: 'M10 2h4l.5 2.5 2 .9 2.2-1.4 2.3 2.4-1.4 2.1.9 2 2.5.5v3l-2.5.5-.9 2 1.4 2.1-2.3 2.4-2.2-1.4-2 .9-.5 2.5h-4l-.5-2.5-2-.9-2.2 1.4L3 18.6l1.4-2.1-.9-2L1 14v-3l2.5-.5.9-2L3 6.4 5.3 4l2.2 1.4 2-.9ZM15.5 12.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0',
+  Document: 'M5 3h9l5 5v13H5zM14 3v6h5M8 13h8m-8 4h5',
+  Notebook: 'M5 3h14v18H5zM3 8h4m-4 4h4m-4 4h4m3-8h6m-6 4h5',
+  Break: 'M3 9h14v6a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5ZM17 10h2a3 3 0 0 1 0 6h-2M7 3v3m5-3v3',
+  Keyboard: 'M2 5h20v14H2zM6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M8 15h8',
   Notes: 'M3 4h18v16H3zM14 4v16',
   Navigation: 'M3 5h18M3 12h18M3 19h18',
   Back: 'M20 12H4m7-7-7 7 7 7',
 };
+function glyph(name) {
+  return `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[name]}"/></svg>`;
+}
 function icon(name) {
-  return `<button class="tool" title="${name}" aria-label="${name}" data-tool="${name}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${name === 'Options' ? 3 : 1.7}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[name]}"/></svg></button>`;
+  return `<button class="tool" title="${name}" aria-label="${name}" data-tool="${name}">${glyph(name)}</button>`;
 }
 function action(label, run) {
   const button = document.createElement('button');
@@ -21,10 +29,10 @@ function action(label, run) {
   button.onclick = run;
   return button;
 }
-function menu(label) {
+function menu(label, symbol = 'Options') {
   const details = document.createElement('details');
   details.className = 'desk-menu';
-  details.innerHTML = '<summary>•••</summary><div></div>';
+  details.innerHTML = `<summary>${glyph(symbol)}</summary><div></div>`;
   details.firstChild.title = label;
   details.firstChild.setAttribute('aria-label', label);
   details.onclick = (e) => {
@@ -48,7 +56,7 @@ export function mountDesk(container, ctx) {
 
   bar.innerHTML =
     icon('Back') + icon('Navigation') +
-    '<span class="desk-title"></span><div class="desk-timer" role="group" aria-label="Study timer"><button class="tool" id="desk-time" title="Timer settings"></button></div>' +
+    '<span class="desk-title"></span><div class="desk-timer" role="group" aria-label="Study timer"><button class="tool" id="desk-time" title="Timer settings" aria-controls="ws-panel-timer">' + glyph('Settings') + '<bdi id="desk-countdown"></bdi></button></div>' +
     icon('Notes') +
     icon('Focus') +
     icon('Options');
@@ -73,7 +81,7 @@ export function mountDesk(container, ctx) {
       icon('Tasks') +
       '</nav><aside class="desk-drawer" hidden><header><strong></strong><button class="tool" id="pin">Pin</button><button class="tool" id="dismiss" aria-label="Close drawer">×</button></header></aside>',
   );
-  for (const name of ['Resources', 'Tasks', 'Focus', 'Notes']) {
+  for (const name of ['Resources', 'Tasks', 'Focus', 'Notes', 'Options']) {
     const label = document.createElement('span');
     label.textContent = name;
     tool(name).append(label);
@@ -81,7 +89,7 @@ export function mountDesk(container, ctx) {
   const drawer = $('.desk-drawer');
   drawer.insertAdjacentHTML(
     'beforeend',
-    '<section id="desk-tasks"></section><section id="desk-options"><label>Layout<select id="desk-view"><option value="split">Split view</option><option value="material">Material only</option><option value="notes">Notes only</option></select></label><label><input type="checkbox" id="reverse"> Notes on the left</label><label>Notes size<input type="range" min="14" max="22" id="reading"></label><details><summary>Keyboard shortcuts</summary>\\ · Toggle notes<br>Esc · Close panel or exit focus<br>Ctrl / ⌘ B, I, U · Format</details></section>',
+    '<section id="desk-tasks"></section><section id="desk-options"><label>Layout<select id="desk-view"><option value="split">Split view</option><option value="material">Material only</option><option value="notes">Notes only</option></select></label><label><input type="checkbox" id="reverse"> Notes on the left</label><label>Notes size<input type="range" min="14" max="22" id="reading"></label><details><summary>' + glyph('Keyboard') + 'Keyboard shortcuts</summary>\\ · Toggle notes<br>Esc · Close panel or exit focus<br>Ctrl / ⌘ B, I, U · Format</details></section>',
   );
   const panels = {
     Resources: $('#ws-panel-resources'),
@@ -258,7 +266,7 @@ export function mountDesk(container, ctx) {
   for (const query of [mobile, wide]) query.addEventListener('change', arrange, { signal });
   const breakControls = document.createElement('details');
   breakControls.innerHTML =
-    '<summary>Break timer</summary><label>Minutes<input type="number" min="1" max="60" value="5"></label>';
+    '<summary>' + glyph('Break') + 'Break timer</summary><label>Minutes<input type="number" min="1" max="60" value="5"></label>';
   const minutes = breakControls.querySelector('input');
   minutes.value = localStorage.getItem('desk-break') || 5;
   let breakTick;
@@ -387,9 +395,10 @@ export function mountDesk(container, ctx) {
     host.insertAdjacentHTML('beforeend', '<a href="#tasks">All tasks →</a>');
   }
   function sync() {
-    $('#desk-time').textContent = state.until
+    $('#desk-countdown').textContent = state.until
       ? rest.textContent.replace('End break · ', 'Break ')
       : timer.formatTime(true).replace(/^00:(?=\d\d:)/, '');
+    $('#desk-time').setAttribute('aria-label', 'Timer settings, ' + $('#desk-countdown').textContent);
     taskSelect.disabled = timer.state !== 'idle';
     for (const b of presets.children) b.disabled = taskSelect.disabled;
   }
@@ -513,7 +522,7 @@ export function mountDesk(container, ctx) {
     );
     // The title is managed by the notebook autosave controller.
     const header = $('.note-head'),
-      extra = menu('Note options');
+      extra = menu('Note options', 'Notebook');
     const format = action('Aa', () => {
       tools.hidden = !tools.hidden;
       tools.style.top = '';
@@ -628,7 +637,7 @@ export function mountDesk(container, ctx) {
   function setupPdf() {
     const bar = $('#ws-pdf-topbar');
     if (!bar) return;
-    const more = menu('Document options');
+    const more = menu('Document options', 'Document');
     for (const button of bar.querySelectorAll('button[title]')) {
       if (!button.hasAttribute('aria-label')) button.setAttribute('aria-label', button.title);
     }

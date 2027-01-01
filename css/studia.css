@@ -152,6 +152,10 @@ body.ws-reader-active #main-content {
   border-radius: 11px;
 }
 #desk-time {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   width: auto;
   min-width: 74px;
   padding: 0 10px;
@@ -303,6 +307,16 @@ body.ws-reader-active #main-content {
   position: fixed !important;
   z-index: 60;
   box-shadow: 0 5px 24px #0006;
+}
+.desk-menu summary {
+  color: var(--accent-primary);
+  background: var(--accent-primary-alpha);
+}
+.desk-menu summary svg, #desk-time svg { flex: none; }
+#desk-options summary svg, #ws-panel-timer summary svg {
+  vertical-align: middle;
+  margin-right: 7px;
+  color: var(--accent-primary);
 }
 .desk-menu {
   position: relative;
@@ -852,7 +866,7 @@ body.immersed .workspace-sync-banner {
     font-size: 12px;
   }
   .desk-timer { margin: 0; }
-  #desk-time { font-size: 16px; min-width: 62px; padding: 0 6px; }
+  #desk-time { gap: 4px; font-size: 16px; min-width: 62px; padding: 0 6px; }
   body.immersed .ws-top-strip { gap: 4px; justify-content: center; }
   .desk-rail .tool { width: 48%; }
   #main-content .library-toolbar { grid-template-columns: repeat(2,minmax(0,1fr)); }
@@ -961,4 +975,8 @@ body.immersed .workspace-sync-banner {
 }
 @media (max-width: 420px) {
   #picker-add span { display: none; }
+}
+
+@media (max-width: 350px) {
+  body:not(.immersed) #main-content .desk-title { display: none; }
 }
